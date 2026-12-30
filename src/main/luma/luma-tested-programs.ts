@@ -1,7 +1,7 @@
 // Kopu 测过的模型程序版本，只写在这里。换版本：实际测过以后改范围；`own` 是 Kopu 自己下载的那一份，地址、大小和校验值照官方发布页填。
 // 依据：
 // - claude：2.1.346 的官方 manifest.json，Windows x64 实测 SDK 0.3.346 的工具审批。
-// - codex：随主人那份一直用、验收过的是 0.180.0（luma/docs/Luma 说明与验收报告.md）；测试版 2 真下载过的也是它（209 MB）。
+// - codex：随主人那份一直用、验收过的是 0.180.0；测试版 2 真下载过的也是它（209 MB）。
 // - antigravity：主人那份是 1.6.3（同上）；测试版 2 真下载过的是 1.6.4（335 MB）。
 // - dsh：安装包里锁定的就是 0.3.0-rc.4（luma/providers/dsh/package-lock.json），由安装包带着，不下载。
 import { compareAppVersions, isPrereleaseAppVersion, isValidAppVersion, parseCliVersion } from '../../shared/app-lifecycle/identity/app-version'
