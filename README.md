@@ -26,7 +26,7 @@ SHA-256：`612be360591450c7c8ffa66d1a8cbe5610907085451acacdd8d5bdda4c9e637f`
 
 ## 与 Orca 的关系
 
-Kopu 从 Orca 提交 `ba606e006741786f2423caa1f3f7cf9860e8a527`（2026-12-23）修改而来，Bot、记忆、定时、派活和模型接入的底子都来自 Orca。本仓库第一次提交是 Orca 原样的源码（只去掉了 `.github`），第二次提交起是 Kopu 的改动，对比这两次提交就能看到全部差别。Kopu 不是 Orca 官方产品，使用中的问题请不要反馈给 Orca。
+Kopu 从 Orca 提交 `ba606e006741786f2423caa1f3f7cf9860e8a527`（2026-12-23）修改而来，Bot、记忆、定时、派活和模型接入的底子都来自 Orca。本仓库第一次提交是 Orca 原样的源码（只去掉了 `.github`），第二次提交是 Kopu 的改动，对比这两次提交就能看到全部差别。之后去掉了 Kopu 用不到的手机版、示例和 Orca 官网文件。Kopu 不是 Orca 官方产品，使用中的问题请不要反馈给 Orca。
 
 | 部分 | 位置 |
 | --- | --- |
@@ -64,6 +64,7 @@ node luma/distribution/pack.cjs
 - 新建的 Bot 默认是「完全权限」：由模型自行判断并直接执行，只在使用付费工具和连接应用前确认。请先用不重要的文件试。
 - 没有实测：Windows 10 真机，Claude、GitHub、腾讯文档、滴答清单、Canva 的真实账号登录，在 ChatGPT、Antigravity、Claude 真实账号之间中途切换，更新中途断电。
 - 部分测试在改动前就不通过，主要在 `src/main/acp`、`src/main/mcp-servers` 和 `bot-tool-relay-fronts.test.ts`。
+- 手机版源码（`mobile`）没有放进来，`tests` 里少数与手机配对的端到端测试因此跑不了。
 - 主进程没有做过完整的类型检查（内存占用约 18 GB）。
 
 ## 许可证
