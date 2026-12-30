@@ -25,6 +25,7 @@ import {
   publishCodexLifecycle
 } from './codex-structured-journal-sink'
 import type { CodexPendingJournalPrompt } from './codex-structured-journal-settlement'
+import { lumaAskFor } from '../../../luma/luma-asks'
 import { readCodexTurnId } from '../../app-server/codex-structured-thread-facts'
 import type { CodexRowAttribution } from '../background-work/codex-subagent-linkage'
 import '../../../native-chat/agent-session-journal/writing/journal-row-builders'
@@ -85,13 +86,23 @@ export class CodexJournalPrompts {
     })
     const form =
       event.method === CODEX_MCP_ELICITATION_METHOD ? codexMcpFormPresentation(event.params) : null
+    const asked = form ? null : lumaAskFor(event.codexItemId)
+    const plain = form ? null : codexApprovalItem({
+      method: event.method,
+      params: event.params,
+      detail: this.detailFor(event.threadId, event.codexItemId)
+    })
     const body =
-      form?.body ??
-      codexApprovalItem({
-        method: event.method,
-        params: event.params,
-        detail: this.detailFor(event.threadId, event.codexItemId)
-      })
+      form?.body ?? {
+        ...plain!,
+        // Why Luma stopped this step, in words for the owner.
+        ...(asked && asked.kind !== 'own'
+          ? { decisionReason: asked.text, personOnly: true as const,
+              // A yes is to this one step: a standing one would let the next pass unseen.
+              options: plain!.options.filter(({ intent }) => intent !== 'allow_always'),
+              ...(asked.detail ? { detail: asked.detail } : {}) }
+          : {})
+      }
     const admission = this.admit(event, turnId, [{ identity, body }])
     if (!admission.accepted) {
       return admission

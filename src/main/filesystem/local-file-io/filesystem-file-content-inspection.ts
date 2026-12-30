@@ -3,6 +3,7 @@ import {
   filePreviewExtension
 } from '../../../shared/file-preview/file-preview-kind'
 import { localLogFileIdentity } from '../../ai-vault/transcripts/local-log-tail-reader'
+import { lumaText } from '../../luma/luma-text'
 import { BINARY_PROBE_BYTES, isBinaryBuffer } from '../../../shared/file-preview/binary-buffer'
 import { MAX_NOTEBOOK_FILE_BYTES } from '../../../shared/editor/notebooks/notebook-size-limits'
 import {
@@ -49,6 +50,7 @@ export async function readLocalFileContent(
     // Binaries skip the text limit: bytes custom editors page them under their own cap.
     if (
       !mimeType &&
+      !process.env.LUMA_ROOT &&
       stats.size > BINARY_PROBE_BYTES &&
       isBinaryBuffer(await readLocalFilePrefix(handle, BINARY_PROBE_BYTES))
     ) {
@@ -68,6 +70,10 @@ export async function readLocalFileContent(
       }
     }
     const buffer = await readLocalFileBounded(handle, sizeLimit, stats.size)
+    if (process.env.LUMA_ROOT) {
+      const text = lumaText(buffer)
+      return { content: text ?? '', isBinary: text === null }
+    }
     if (isBinaryBuffer(buffer)) {
       return { content: '', isBinary: true }
     }

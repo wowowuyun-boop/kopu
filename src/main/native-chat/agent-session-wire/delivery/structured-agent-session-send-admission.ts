@@ -1,4 +1,5 @@
 import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
+import { heardWhileBusy } from '../../../luma/luma-job-changes'
 import { assertUpdateAllowsSend } from '../termination/structured-agent-session-update-admission'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionSendResult } from '../../../../shared/agent-session/agent-session-wire'
@@ -275,6 +276,9 @@ export async function admitStructuredAgentSessionSend(
     }
     if (result.kind !== 'admitted') {
       throw new Error('send admission left mail custody unanswered')
+    }
+    if (process.env.LUMA_ROOT && fromPerson && 'queued' in result.value) {
+      heardWhileBusy(ctx.sessionId, params.body)
     }
     return { ok: true as const, value: result.value }
   } catch (error) {

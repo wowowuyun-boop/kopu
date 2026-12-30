@@ -1,3 +1,4 @@
+import { dutySoul } from '../../shared/luma/bot-duty'
 import type { Bot } from '../../shared/bot-types'
 import { proposalSoul } from '../../shared/bots/bot-proposal'
 import { botTemplate } from '../../shared/bots/bot-templates'
@@ -23,7 +24,11 @@ export async function allocateBotHome(
   const slug = templateBotFolderName(name, botTemplate(templateId), input.templateNameShown)
   const folder = checkpoint ? `${slug}-${id}` : slug
   await checkpoint?.({ ...draft, folder, folderWorkspaceId: id })
-  const soul = input.seed ? proposalSoul(name, input.seed) : undefined
+  const soul = !input.seed
+    ? undefined
+    : process.env.LUMA_ROOT && !input.seed.templateId
+      ? dutySoul(name, input.seed.purpose)
+      : proposalSoul(name, input.seed)
   const fill = (path: string, folder: string) =>
     writeBotHome(deps.filesystem, path, { ...draft, folder, folderWorkspaceId: '' }, soul)
   return makeBotsHome(deps, store, folder, name, agent, fill, Boolean(checkpoint))

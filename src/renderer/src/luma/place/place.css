@@ -1,0 +1,58 @@
+/* 工作区和权限：输入框下面一小行，资料栏里两块 */
+.lm-dock:has(> .lm-place) {
+  padding-bottom: 8px;
+}
+.lm-place {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  margin-top: 4px;
+  padding: 0 10px;
+}
+.lm-place-gap {
+  flex: 1;
+}
+.lm-place-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 9px;
+  font-size: var(--lm-fs-s);
+  line-height: 20px;
+  color: var(--lm-text2);
+}
+.lm-place-button:is(:hover, [data-state='open']) {
+  background: var(--lm-soft);
+  color: var(--lm-ink);
+}
+.lm-place-button > .lm-i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.lm-place-button > span {
+  overflow: hidden;
+  max-width: 260px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lm-place-button > small {
+  flex: none;
+  font-size: var(--lm-fs-s);
+  color: var(--lm-text3);
+}
+.lm-place-button > [data-gone],
+.lm-bot-line > em[data-gone] {
+  color: var(--lm-bad);
+}
+.lm-place-modes {
+  grid-template-columns: 0.8fr 1.45fr 1fr;
+}
+.lm-place-modes > button {
+  padding: 0 4px;
+  white-space: nowrap;
+}

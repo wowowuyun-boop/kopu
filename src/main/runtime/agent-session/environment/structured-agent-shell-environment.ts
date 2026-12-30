@@ -18,6 +18,7 @@ import {
   mergeWindowsPathSegments,
   resolvePathEnvKey
 } from '../../../pty/environment/windows-path-segment-merge'
+import { userProgramsReady } from '../../../luma/luma-user-programs'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { overlayEnvironmentVariables } from '../../../../shared/shell/launch/environment-overlay'
 import { stripInheritedAgentSessionEnv } from '../../../../shared/agent-launch/startup/parent-agent-session-env'
@@ -98,11 +99,14 @@ const SHELL_ENVIRONMENT_TTL_MS = 10_000
 /** Serve cached shell env immediately and refresh after TTL; Windows retains a loaded profile, retrying failures, and overlays saved installer PATH on reads. */
 export async function hostShellEnvironment(cachedOnly = false): Promise<NodeJS.ProcessEnv> {
   const windows = process.platform === 'win32'
-  const env = await resolveLoginShellEnvironment({
-    cachedOnly,
-    refreshAfterMs: SHELL_ENVIRONMENT_TTL_MS,
-    keepCaptured: windows
-  })
+  const [env] = await Promise.all([
+    resolveLoginShellEnvironment({
+      cachedOnly,
+      refreshAfterMs: SHELL_ENVIRONMENT_TTL_MS,
+      keepCaptured: windows
+    }),
+    cachedOnly ? undefined : userProgramsReady()
+  ])
   if (!windows) {
     return env
   }

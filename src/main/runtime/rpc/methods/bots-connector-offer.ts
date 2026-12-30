@@ -12,6 +12,7 @@ import {
   type ConnectorOffer
 } from '../../../../shared/bots/bot-connector-offer'
 import { BotConnectorOffer } from '../../../../shared/rpc-contract/bots-look-around-params'
+import { KOPU_APPS_NOTE } from '../../../../shared/luma/app-note'
 import { hostGoogleBotState } from '../../../bots/bot-google-access'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { LOOK_AROUND_REFUSAL } from '../../../bots/bot-look-around-policy'
@@ -138,6 +139,9 @@ export const BOT_CONNECTOR_OFFER_METHOD = defineMethod({
   handler: async ({ callerSessionId, source, workspace }, { runtime, pairedDeviceId }) => {
     runtime.bots.assertEnabled()
     const bot = offeringBot(runtime, callerSessionId, pairedDeviceId)
+    if (process.env.LUMA_ROOT) {
+      return { offered: false, message: KOPU_APPS_NOTE }
+    }
     const signIn = signInOfferReply(
       bot,
       source,

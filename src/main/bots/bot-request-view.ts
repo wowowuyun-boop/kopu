@@ -169,6 +169,10 @@ export function answeredOnCard(
 /** Shown on the card, and the sending turn answers no one outside its chat, so the card is enough;
  *  a turn answering another chat's request passes the answer on there. */
 function answerStaysOnCard(record: BotRequestRecord): boolean {
+  // Luma draws no card for it, so the Bot tells the owner itself.
+  if (process.env.LUMA_ROOT) {
+    return false
+  }
   return answeredOnCard(record) && record.answersRequest === undefined
 }
 

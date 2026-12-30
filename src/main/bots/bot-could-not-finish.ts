@@ -48,6 +48,8 @@ export function notifyBotCouldNotFinish(
   sessionId?: string
 ): void {
   if (
+    // Lumako tells of timed work itself, in the owner's words and once (luma-timers.ts).
+    process.env.LUMA_ROOT ||
     bot.paused ||
     !bot.notifications.couldNotFinish ||
     deps.isOwnerAutomation?.(automation.bot) === false

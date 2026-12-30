@@ -85,6 +85,8 @@ export type BotChatTreeChat = {
   run?: { automationId: string; runId: string; worktreeId?: string; paneKey?: string }
   /** Line 2: the last thing said. */
   preview?: string
+  /** Its last message was a table and nothing else, which leaves no words for the line. */
+  onlyTable?: true
   /** The teammate it acts for, on the owner's list; absent for the owner's own and unrecorded chats. */
   person?: BotChatPerson
   /** Everyone else with a worker under it, by each Run's starter, finished ones the rows leave out

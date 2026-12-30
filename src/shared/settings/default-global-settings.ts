@@ -258,7 +258,7 @@ export function buildDefaultSettings(args: {
     agentLaunchChoices: {},
     agentDefaultEnv: {},
     agentYoloDefaultsMigrated: true,
-    agentPermissionDefault: 'full-access',
+    agentPermissionDefault: 'ask',
     agentPermissionOverrides: {},
     agentStatusHooksEnabled: true,
     claudeSubagentNavigationEnabled: true,

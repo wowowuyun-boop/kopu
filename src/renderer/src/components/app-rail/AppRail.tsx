@@ -1,3 +1,4 @@
+import { LumaTasks } from './LumaTasks'
 import { appStoreActions } from '@/store/actions'
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -352,7 +353,7 @@ export function AppRail({
         onKeyDownCapture={handleKeyDown}
         onFocus={handleFocus}
       >
-        <div className="flex flex-col items-center gap-3.5">
+        <div className="flex flex-col items-center gap-2">
           <RailItem tooltip={workspacesLabel}>
             <AppRailButton
               itemId="workspaces"
@@ -376,6 +377,7 @@ export function AppRail({
               }
             />
           </RailItem>
+          <LumaTasks />
           {activityInbox ? (
             <ActivityRailButton
               active={activityActive}
@@ -417,7 +419,7 @@ export function AppRail({
             <AppRailCustomizeMenu rows={customizeRows} tabStop={tabStopItem === 'customize'} />
           )}
         </div>
-        <div className="flex flex-col items-center gap-3.5">
+        <div className="flex flex-col items-center gap-2">
           {revealCurrentShown ? (
             <RevealCurrentRailButton tabStop={tabStopItem === 'revealCurrent'} />
           ) : null}

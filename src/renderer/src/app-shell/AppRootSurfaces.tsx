@@ -1,5 +1,4 @@
 import { ModalBoundary, OverlayBoundary } from './root-surfaces/app-root-surface-boundaries'
-import { LazyBackgroundService } from './LazyBackgroundService'
 import { OnboardingLanguageLoading } from '../components/onboarding/OnboardingLanguageLoading'
 import { useLanguageReadiness } from '../i18n/language-readiness'
 import { memo, Suspense } from 'react'
@@ -74,12 +73,6 @@ import {
   WorkspaceCleanupDialog
 } from './root-surfaces/app-root-lazy-surfaces'
 
-// Headless toast driver over async-loaded restart offers.
-const NativeChatResumeToasts = lazyWithRetry(() =>
-  import('../components/native-chat-recovery/toast/NativeChatResumeToastHost').then((module) => ({
-    default: module.NativeChatResumeToasts
-  }))
-)
 const WorkspaceCleanupSetupDialog = lazyWithRetry(
   () => import('../components/settings/workspace-cleanup/WorkspaceCleanupSetupDialog'),
   { reloadKey: 'workspace-cleanup-setup-dialog' }
@@ -281,12 +274,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
         onboardingClosedAt={onboardingGate.onboarding?.closedAt}
       />
       <OverlayBoundary boundaryId="overlay.native-chat-resume-on-restart" resetKey={activeView}>
-        <LazyBackgroundService
-          boundaryId="app.background.native-chat-resume-toasts"
-          resetKey={activeView}
-        >
-          <NativeChatResumeToasts />
-        </LazyBackgroundService>
+        {/* Luma: a cut-off chat says so in place, and a cut-off job has its own button; no restart offer. */}
         <McpStaleTerminalsStartupOffer />
       </OverlayBoundary>
       {isSecondaryAppWindow() ? (

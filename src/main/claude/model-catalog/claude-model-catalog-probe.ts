@@ -23,7 +23,7 @@ import { claudeConfigDirEnvPatch } from '../structured/launch/claude-config-dir-
 import {
   envWithPathRelativeTo,
   catalogListingDirectory
-} from '../../../shared/shell/command-resolution/node-cli-command-resolution'
+} from '../../../shared/shell/command-resolution/catalog-launch-directory'
 import {
   resolveClaudeStructuredInvocation,
   type ClaudeStructuredLaunchPartDeps
@@ -146,6 +146,10 @@ export function createClaudeModelCatalogProbe(
     launchDirectory = cwd
   ) => {
     assertStructuredAgentResolutionCurrent(operation)
+    if (process.env.LUMA_ROOT || process.env.LUMA_MODE === 'public') {
+      const { claudeCatalog } = await import('../../luma/luma-claude')
+      return claudeCatalog(operation)
+    }
     const configuredArgs = claudeStructuredLaunchArgs(
       cwd ? ((await deps.resolveLaunchArgs?.()) ?? []) : []
     )
@@ -297,15 +301,11 @@ export function createClaudeModelCatalogProbe(
     AgentModelCatalogProbe,
     Pick<AgentModelCatalogProbe, 'resolve' | 'resolveLegacy'>
   >(
-    async (home, options) =>
-      (
-        await resolve(
-          home,
-          options?.cwd ?? options?.workspacePath ?? process.cwd(),
-          'recover',
-          options?.operation
-        )
-      ).run(options?.signal, options?.operation, options?.selectedModels, options?.publish),
+    async (home, options) => {
+      const cwd = options?.cwd ?? options?.workspacePath ?? process.cwd()
+      const probe = await resolve(home, cwd, 'recover', options?.operation)
+      return probe.run(options?.signal, options?.operation, options?.selectedModels, options?.publish)
+    },
     {
       resolve,
       resolveLegacy: (home, operation, lookup) => resolve(home, undefined, lookup, operation)

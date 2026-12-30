@@ -3,6 +3,7 @@
 // automation runs use it for their own job (an email-triggered one included). An event's run acts for
 // the automation's creator; what the event says is content, marked so on any request it sends on.
 import type { Bot } from '../../shared/bot-types'
+import { KOPU_APPS_NOTE } from '../../shared/luma/app-note'
 import {
   botGoogleConnectState,
   type GoogleBotConnectState
@@ -14,6 +15,9 @@ import { BOT_TOKEN_ENDED, botOfToken } from './bot-of-caller'
 export function botGoogleRefusal(bot: Pick<Bot, 'name' | 'google'> | null): string | null {
   if (!bot || bot.google === true) {
     return null
+  }
+  if (process.env.LUMA_ROOT) {
+    return KOPU_APPS_NOTE
   }
   return `Google is off for ${bot.name}. Run \`orca bot connectors --offer google\` to ask your owner.`
 }

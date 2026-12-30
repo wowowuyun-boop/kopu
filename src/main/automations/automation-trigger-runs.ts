@@ -9,6 +9,7 @@ import {
   automationRunFailure,
   type AutomationRunFailure
 } from '../../shared/automations/history/automation-run-failure-copy'
+import type { LumaTimers, TimerGate } from '../luma/luma-timers'
 import { onceClaimed, onceHasRetryableStartFailure } from '../../shared/automation-once'
 
 /** What a wait does beyond a run, whose run row is how its chat shows it ended: its expiry with no
@@ -49,6 +50,7 @@ export type AutomationTriggerRunContext = {
     afterCreate?: () => Promise<unknown>
   ): void
   once: AutomationOnceEffects | null
+  luma?: LumaTimers | undefined
 }
 
 export async function runScheduledOccurrence(
@@ -77,6 +79,7 @@ export async function runScheduledOccurrence(
   ) {
     await recordMissedRun({ runs: ctx.runs, automation, scheduledFor })
     await ctx.runs.advanceNextRun(automation.id, now)
+    await ctx.luma?.missed(automation, scheduledFor)
     return
   }
 
@@ -100,8 +103,34 @@ export async function runScheduledOccurrence(
     return
   }
 
+  const gate = refusal ? 'go' : await lumaGate(ctx, automation, scheduledFor)
+  if (gate === 'later') {
+    return
+  }
+  if (gate === 'skip') {
+    await recordQueuedSkip(ctx.runs, automation, scheduledFor)
+  }
+  if (gate !== 'go') {
+    await ctx.runs.advanceNextRun(automation.id, now)
+    return
+  }
+
   const run = await ctx.runs.createRun(automation, scheduledFor)
   ctx.launch(automation, run, target, () => ctx.runs.advanceNextRun(automation.id, now))
+}
+
+/** What Lumako says to a run whose time has come; one it told the owner of itself is recorded as done. */
+export async function lumaGate(
+  ctx: Pick<AutomationTriggerRunContext, 'luma' | 'store' | 'runs'>,
+  automation: Automation,
+  dueAt: number
+): Promise<TimerGate> {
+  const gate = ctx.luma && automation.bot ? await ctx.luma.gate(automation, dueAt, ctx.store.listAutomationRuns(automation.id)) : 'go'
+  if (gate === 'said') {
+    const run = await ctx.runs.createRun(automation, dueAt)
+    await ctx.runs.updateRun({ runId: run.id, status: 'completed', workspaceId: automation.workspaceId })
+  }
+  return gate
 }
 
 const EARLIER_RUN_QUEUED = automationRunFailure('earlierRunQueued')

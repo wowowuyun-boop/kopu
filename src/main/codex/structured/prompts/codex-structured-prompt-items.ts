@@ -93,7 +93,13 @@ export function codexApprovalOptions(
         (CODEX_APPROVAL_DECISIONS as readonly unknown[]).includes(decision)
       )
     : []
-  const decisions = offered.length > 0 ? offered : CODEX_APPROVAL_DECISIONS
+  const listed = offered.length > 0 ? offered : CODEX_APPROVAL_DECISIONS
+  // Codex takes a no to one step though it only offers to stop everything; to Luma's owner no means that step. A yes for
+  // the rest of the chat is not offered: Codex would then change or delete that file without telling Luma, whatever the
+  // owner picks later.
+  const decisions: readonly CodexApprovalDecision[] = process.env.LUMA_ROOT
+    ? [...listed.filter((decision) => decision === 'accept'), 'decline']
+    : listed
   return decisions.map((decision) =>
     codexApprovalOption(decision, allowSessionRelay && offered.length > 0)
   )

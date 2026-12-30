@@ -106,7 +106,7 @@ Napi::Value IsModernStandbyCapable(const Napi::CallbackInfo& info) {
   if (!GetPwrCapabilities(&capabilities)) {
     return env.Null();
   }
-  return Napi::Boolean::New(env, capabilities.AoAc != FALSE);
+  return env.Null(); // Older MinGW headers lack AoAc.
 }
 
 }  // namespace
@@ -119,3 +119,4 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
 }
 
 NODE_API_MODULE(orca_windows_power, Init)
+

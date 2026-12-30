@@ -60,8 +60,12 @@ function failureLine(text: string): string {
 }
 
 function rawProviderErrorText(body: AgentJournalStatusItem): string | undefined {
-  if (body.tone !== 'error' || !body.providerFrame) {
+  if (body.tone !== 'error') {
     return undefined
+  }
+  if (!body.providerFrame) {
+    // An ACP agent's own words come as the row's text alone, such as "Insufficient Balance".
+    return body.text
   }
   return stripAnsiControlSequences(body.text).trim()
     ? body.text

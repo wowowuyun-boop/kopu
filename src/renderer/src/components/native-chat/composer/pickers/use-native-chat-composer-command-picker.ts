@@ -91,6 +91,7 @@ export function useNativeChatComposerCommandPicker(
   const onPickerDemand = pickedAgent ? pickedMenu.setOpen : structuredTransport?.setCommandsMenuOpen
   const listed = useNativeChatPickerState({
     ...pickerArgs,
+    ...(room?.plain ? { draft: '', caret: 0 } : {}),
     agent: menuAgent,
     ...(mode === 'launch' ? { launchWorktreeId: structuredTransport?.worktreeId } : {}),
     ...editor,
@@ -134,13 +135,14 @@ export function useNativeChatComposerCommandPicker(
     matchesDraft: resumeMatches,
     interceptPick: resumeIntercept
   } = resume
+  const plain = room?.plain === true
   const orcaCommands = useMemo(
     (): NativeChatResumeCommand => ({
-      matchesDraft: (draft) => sideMatches(draft) || resumeMatches(draft),
-      consume: (draft) => sideConsume(draft) || resumeConsume(draft),
+      matchesDraft: (draft) => !plain && (sideMatches(draft) || resumeMatches(draft)),
+      consume: (draft) => !plain && (sideConsume(draft) || resumeConsume(draft)),
       interceptPick: (pick) => sideIntercept(resumeIntercept(pick))
     }),
-    [resumeConsume, resumeIntercept, resumeMatches, sideConsume, sideIntercept, sideMatches]
+    [plain, resumeConsume, resumeIntercept, resumeMatches, sideConsume, sideIntercept, sideMatches]
   )
   return {
     picker,

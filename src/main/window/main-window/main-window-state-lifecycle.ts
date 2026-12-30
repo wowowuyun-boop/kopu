@@ -11,6 +11,8 @@ import {
   showWindowWithoutStealingFocus
 } from '../activation/foreground-activation-policy'
 import { MIN_HEIGHT, MIN_WIDTH, syncWindowChrome } from './main-window-visual-lifecycle'
+import { holdForOpening } from '../../luma/opening/opening'
+import { firstRun } from '../../luma/opening/opening-first'
 
 export type MainWindowStateLifecycle = {
   clearInitialRevealFallbackTimer: () => void
@@ -72,6 +74,11 @@ export function installMainWindowStateLifecycle(args: {
     if (handledInitialReadyToShow) {
       return
     }
+    // Lumako's first start: its opening plays on the desktop first, and calls this again when it is over.
+    if (process.env.LUMA_ROOT && holdForOpening(mainWindow, revealInitialWindow)) {
+      clearInitialRevealFallbackTimer()
+      return
+    }
     handledInitialReadyToShow = true
     clearInitialRevealFallbackTimer()
 
@@ -126,6 +133,10 @@ export function installMainWindowStateLifecycle(args: {
   // Teardown emits near-minimum bounds; freeze writes once closing to preserve remembered size.
   let windowClosing = false
   const saveBounds = (): void => {
+    // The small window of the first pages is no size to come back to.
+    if (process.env.LUMA_ROOT && firstRun() !== 'no') {
+      return
+    }
     if (boundsTimer) {
       clearTimeout(boundsTimer)
     }

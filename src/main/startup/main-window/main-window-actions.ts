@@ -159,6 +159,10 @@ export function quitFromUserCommand(): void {
 }
 
 export function quitFromSystemTray(): void {
+  if (process.env.LUMA_ROOT) {
+    void import('../../luma/luma-quit').then(({ quitLuma }) => quitLuma())
+    return
+  }
   if (mainWindow()) {
     showMainWindowFromTray()
   }

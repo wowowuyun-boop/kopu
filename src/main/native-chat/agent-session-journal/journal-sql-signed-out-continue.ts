@@ -198,7 +198,8 @@ export function readJournalSqlSignedOutContinue(
       ? boundary.candidate
       : { item: boundary.item, position: boundary.position }
   const id = headItem.item.itemId
-  if (quota && !isAgyTurn(id)) {
+  // Lumako never moves between accounts, so a continue that ran out is a stop of its own.
+  if (quota && (process.env.LUMA_ROOT !== undefined || !isAgyTurn(id))) {
     return null
   }
   const failure: Failure | undefined =

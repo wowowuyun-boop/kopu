@@ -539,7 +539,7 @@ describe('bot launch settings apply on the next turn', () => {
       await waitD(['claude', 'gemini', 'claude'])
       eq([rec()?.options, saved.launch, stg()], [op, op, undefined])
       const hsC = await lastSw()
-      eq([lastD().executionOptions, hsC?.toModel, hsC?.changedBy?.via], [undefined, opus, 'cli'])
+      eq([lastD().executionOptions, hsC?.toModel, hsC?.changedBy?.via], [op, opus, 'cli'])
       settings = { agentLaunchChoices: { codex: { model: 'gpt-5.4' } } }
       await save({ agent: 'codex', launch: null })
       await qOk('AfterCancel', pick)

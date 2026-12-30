@@ -21,7 +21,11 @@ export const usageLimitContinueIdentity = (
 ): string => JSON.stringify([cut.turnItemId, cut.resetsAt])
 
 /** Set on a cut whose reset is the time its chat moved accounts (see `withSwitchReset`). */
-export type SwitchReset = { resetFromSwitch?: true }
+export type SwitchReset = {
+  resetFromSwitch?: true
+  /** Lumako: nobody said when; `resetsAt` is its next careful try. */
+  guessed?: true
+}
 
 /** The identity of the cut as its journal reads, before a switch stood in for its reset. */
 export const switchFreeIdentity = (
@@ -62,7 +66,14 @@ export type HostUsageLimitCut = NativeChatUsageLimitCut & {
   switchOnly?: true
   /** Set when a host-tagged continue for this cut failed on a switched-to account. */
   signedOut?: HostUsageLimitFailedContinue
+  /** Continued after the reset it was given, and out again right away. */
+  soon?: true
 }
+
+/** No automatic continue is left for this cut: the chain is used up, or (Lumako) it went wrong at once. */
+export const isUsageLimitChainSpent = (cut: Pick<HostUsageLimitCut, 'chain' | 'soon'>): boolean =>
+  cut.chain >= USAGE_LIMIT_CONTINUE_CHAIN_LIMIT ||
+  (cut.soon === true && process.env.LUMA_ROOT !== undefined)
 
 /** Reads a chat's saved conversation without opening it, as main does for unopened chats. */
 export async function readSavedUsageLimitCut(

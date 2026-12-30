@@ -11,6 +11,10 @@ import type { BotTurnGiven } from './bot-turn-given'
 export function carriesBotFirstRunRules(
   message: Pick<AgentJournalMessageItem, 'from' | 'memorySource' | 'origin'>
 ): boolean {
+  // Kopu's hello is the whole of that turn; its rules are for the owner's first message.
+  if (process.env.LUMA_ROOT && message.origin === 'bot-created') {
+    return false
+  }
   return (
     !message.from &&
     !message.memorySource &&

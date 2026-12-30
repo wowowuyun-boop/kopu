@@ -5,7 +5,7 @@ import type { UISlice } from '@/store/slices/ui/ui-slice-contract'
 import type { AppRailIntroStage } from '@/store/slices/ui/ui-slice-contract-contextual'
 
 /** Matches the right sidebar's side activity bar. */
-export const APP_RAIL_WIDTH = 40
+export const APP_RAIL_WIDTH = 64
 
 /** The workspace list column; rail items that fill it point here with aria-controls. */
 export const WORKSPACE_LIST_REGION_ID = 'workspace-list-region'

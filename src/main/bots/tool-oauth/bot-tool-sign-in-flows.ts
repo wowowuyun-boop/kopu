@@ -10,6 +10,7 @@ import { commitBotToolOAuth, readBotToolOAuth } from '../bot-tool-credentials'
 import { onBotToolCredentialEnded } from '../bot-tool-credential-ended'
 import { serveLoopbackCallback } from '../../orca-profiles/cloud-auth/loopback-callback'
 import {
+  callbackWords,
   orcaCallbackOutcome,
   orcaCallbackReceivedPage
 } from '../../orca-profiles/cloud-auth/profile-cloud-callback-page'
@@ -244,9 +245,8 @@ export async function serveFlowSignIn(
         ? { kind: 'accept', value: url.searchParams }
         : {
             kind: 'stray',
-            message: translate(
-              'auth.callback.nothingToFinish',
-              'Nothing to finish here. Return to Orca.'
+            message: callbackWords(
+              translate('auth.callback.nothingToFinish', 'Nothing to finish here. Return to Orca.')
             )
           }
     },

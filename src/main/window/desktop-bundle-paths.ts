@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveMainBundleDir } from '../worker-threads/worker-thread-entry-path'
 
@@ -7,7 +8,9 @@ function desktopBundleOutDir(): string {
 }
 
 export function desktopRendererHtmlPath(fileName: string): string {
-  return join(desktopBundleOutDir(), 'renderer', fileName)
+  // The installed program keeps the interface in one archive (luma/distribution/fewer.cjs).
+  const archived = join(desktopBundleOutDir(), 'ui.asar', 'renderer', fileName)
+  return existsSync(archived) ? archived : join(desktopBundleOutDir(), 'renderer', fileName)
 }
 
 export function desktopPreloadPath(): string {

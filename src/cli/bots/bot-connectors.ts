@@ -7,6 +7,7 @@ import { getOptionalStringFlag } from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots } from './bot'
+import { KOPU_APPS_NOTE } from '../../shared/luma/app-note'
 
 export const BOT_CONNECTORS_HANDLERS: Record<string, CommandHandler> = {
   'bot connectors': async ({ flags, client, json }) => {
@@ -19,6 +20,10 @@ export const BOT_CONNECTORS_HANDLERS: Record<string, CommandHandler> = {
     if (offer === undefined) {
       if (workspace) {
         throw new RuntimeClientError('invalid_argument', '--workspace goes with --offer.')
+      }
+      if (process.env.LUMA_ROOT) {
+        console.log(json ? JSON.stringify({ message: KOPU_APPS_NOTE }) : KOPU_APPS_NOTE)
+        return
       }
       const view = await callBots<BotConnectorsView>(client, 'bots.connectors', {
         callerSessionId

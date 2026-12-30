@@ -10,7 +10,9 @@ export const MEDIA_FILE_MIME_TYPES: Record<string, string> = {
   '.mp4': 'video/mp4',
   '.m4v': 'video/mp4',
   '.mov': 'video/quicktime',
-  '.webm': 'video/webm'
+  '.webm': 'video/webm',
+  // The same container; what plays inside it is up to the browser.
+  '.mkv': 'video/webm'
 }
 
 // Chromium/Android WebViews reject video/quicktime blobs even when a .mov carries H.264/AAC.

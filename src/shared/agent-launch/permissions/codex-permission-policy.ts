@@ -3,6 +3,12 @@ import type { CodexApprovalsReviewer } from '../../agent-hook-listener/providers
 
 export type CodexStructuredPermissionPolicy =
   | {
+      /** Luma's full access: every step is told to it first (luma-codex-guard.ts). */
+      approvalPolicy: 'untrusted'
+      sandbox: 'danger-full-access'
+      approvalsReviewer: CodexApprovalsReviewer
+    }
+  | {
       approvalPolicy: 'never'
       sandbox: 'danger-full-access'
     }

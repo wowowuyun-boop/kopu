@@ -283,6 +283,10 @@ export function runAgentCliUpdate(
   settings: AgentCliUpdateSettings,
   auto?: AutoUpdate
 ): Promise<AgentCliUpdateRunResult> {
+  // Kopu runs only versions it was tested with, and leaves the user's own programs as they are.
+  if (process.env.LUMA_MODE === 'public') {
+    return Promise.resolve({ ok: false, output: '请使用程序原来的方式更新。' })
+  }
   const existing = runs.get(agent)
   if (existing) {
     if (!auto && existing.run.auto && !existing.run.started) {

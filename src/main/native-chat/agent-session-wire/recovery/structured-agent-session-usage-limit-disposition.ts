@@ -5,8 +5,8 @@ import type {
 } from './structured-agent-session-usage-limit-chain'
 import {
   isEligibleSwitchChain,
-  switchFreeIdentity,
-  USAGE_LIMIT_CONTINUE_CHAIN_LIMIT
+  isUsageLimitChainSpent,
+  switchFreeIdentity
 } from './structured-agent-session-usage-limit-chain'
 import type { UsageLimitContinueDeps } from './structured-agent-session-usage-limit-continue-deps'
 import type { UsageLimitAccountHolds } from './structured-agent-session-usage-limit-account-hold'
@@ -112,7 +112,7 @@ export function usageLimitCutContinuable(
 ): boolean {
   const record = host.store.getRecord(id)
   return (
-    cut.chain < USAGE_LIMIT_CONTINUE_CHAIN_LIMIT &&
+    !isUsageLimitChainSpent(cut) &&
     (selected || host.usageLimitAutoContinue?.isEnabled() === true) &&
     host.ephemeralSession?.(id) !== true &&
     record !== null &&
@@ -152,7 +152,7 @@ export function usageLimitCutDisposition(facts: {
     !cut ||
     cut.turnItemId !== facts.turnItemId ||
     !facts.continuable ||
-    cut.chain >= USAGE_LIMIT_CONTINUE_CHAIN_LIMIT ||
+    isUsageLimitChainSpent(cut) ||
     cancelsCut(facts.cancel, cut) ||
     (attempt?.count ?? 0) >= 5
   ) {
@@ -172,7 +172,7 @@ function isUsageLimitAttemptExhausted(
   attempt: UsageLimitContinueAttempt | undefined
 ): boolean {
   return (
-    cut.chain >= USAGE_LIMIT_CONTINUE_CHAIN_LIMIT ||
+    isUsageLimitChainSpent(cut) ||
     (attempt?.identity === switchFreeIdentity(cut) &&
       (attempt.count >= 5 || attempt.unconfirmed === true))
   )

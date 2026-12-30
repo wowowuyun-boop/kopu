@@ -312,6 +312,12 @@ importers:
       '@jridgewell/trace-mapping':
         specifier: 0.3.31
         version: 0.3.31
+      '@meowsora/bloub-core':
+        specifier: 3.0.0
+        version: 3.0.0
+      '@meowsora/bloub-react':
+        specifier: 3.0.0
+        version: 3.0.0(@types/react@19.3.4)(react@19.3.1)
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(supports-color@7.2.0)(zod@4.6.7)
@@ -1643,6 +1649,18 @@ packages:
   '@malept/flatpak-bundler@0.4.0':
     resolution: {integrity: sha512-9QOtNffcOF/c1seMCDnjckb3R9WHcG34tky+FHpNKKCW0wc/scYLwMtO+ptyGUfMW0/b/n4qRiALlaFHc9Oj7Q==}
     engines: {node: '>= 10.0.0'}
+
+  '@meowsora/bloub-core@3.0.0':
+    resolution: {integrity: sha512-TP3iEYQo9RI2lr8fhr98MeTf8/esjrrDtJeECtku4eJugrACChkrPBpryKbyCe85Y1r8r1CnwbeYorDwhNPm+g==}
+
+  '@meowsora/bloub-react@3.0.0':
+    resolution: {integrity: sha512-dx3wQd/R3Eyk26VGTG4ZP/L0pPYj+xo4PBlNioI6O4PULjNM+CEsG+RRcZYHSI+gqUS9lyuNbeEYBp7n4dYwfg==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@modelcontextprotocol/sdk@1.32.2':
     resolution: {integrity: sha512-SWsVtH/0vULSQStoZ6xxH2K09Li8fXYTMC64ZeogCdpZ3XSi1eCPOByV1OpuJxuI3OcmHhosDWYyii07tpPsLw==}
@@ -8805,6 +8823,15 @@ snapshots:
       tmp-promise: 3.0.3
     transitivePeerDependencies:
       - supports-color
+
+  '@meowsora/bloub-core@3.0.0': {}
+
+  '@meowsora/bloub-react@3.0.0(@types/react@19.3.4)(react@19.3.1)':
+    dependencies:
+      '@meowsora/bloub-core': 3.0.0
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.4
 
   '@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:

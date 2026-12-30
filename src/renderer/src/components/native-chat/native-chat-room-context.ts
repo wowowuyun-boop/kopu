@@ -23,6 +23,9 @@ export const NativeChatRoomContext = createContext<{
   query?: string
 } | null>(null)
 
+/** Stands in for the composer's own model picker, where a chat's model belongs to something else. */
+export const NativeChatComposerModelContext = createContext<ReactNode>(null)
+
 /** The owner's bots a chat's composers list under `@`; `token` is what picking one puts in the
  *  draft, `@name` when absent; `opened` runs when `@` opens, to read what each is for. */
 export type NativeChatBotChatRoom = NativeChatComposerRoom & {

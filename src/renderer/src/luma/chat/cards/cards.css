@@ -1,0 +1,409 @@
+/* 卡片：样子和动作照 design/卡片积木-新版/第三版-交互和字体.html。颜色都在 theme.css。 */
+.lm-card {
+  --c-soft: var(--lm-soft);
+  --c-sub: var(--lm-text2);
+  --c-line: var(--lm-line);
+  --c-hover: var(--lm-hover);
+  width: 100%;
+  max-width: 440px;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: 18px;
+  background: var(--lm-page);
+  color: var(--lm-ink);
+  font-size: var(--lm-fs);
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  user-select: text;
+  transition: background-color 280ms, border-color 280ms;
+}
+.lm-card[data-tone='ask'] {
+  --c-soft: var(--lm-ask-soft);
+  --c-sub: var(--lm-ask-sub);
+  --c-line: var(--lm-ask-line);
+  --c-hover: color-mix(in srgb, var(--lm-ask-soft) 70%, var(--lm-ask-line));
+  background: var(--lm-ask);
+}
+.lm-card[data-tone='bad'] {
+  --c-soft: var(--lm-err-soft);
+  --c-sub: var(--lm-err-sub);
+  --c-line: var(--lm-err-line);
+  --c-hover: color-mix(in srgb, var(--lm-err-soft) 70%, var(--lm-err-line));
+  background: var(--lm-err);
+}
+/* 装着它的那一格，好让它自己进场 */
+.lm-card-place {
+  width: 100%;
+}
+.lm-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 320ms var(--lm-caret), opacity 200ms, visibility 320ms;
+}
+.lm-fold > div {
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+.lm-fold[data-on] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+.lm-card-in {
+  padding: 16px 18px 18px;
+}
+.lm-card small {
+  display: block;
+  font-size: var(--lm-fs-s);
+  font-weight: var(--lm-w);
+  line-height: 20px;
+  color: var(--c-sub);
+}
+.lm-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lm-card-head[data-who] {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.lm-card-head > b {
+  min-width: 0;
+  font-size: var(--lm-fs-h);
+  font-weight: var(--lm-w-t);
+  line-height: 24px;
+}
+.lm-card-head > small {
+  flex: none;
+  max-width: 45%;
+}
+.lm-card-in > p {
+  margin-top: 4px;
+}
+.lm-card-in > .lm-card-warn {
+  margin-top: 12px;
+  font-size: var(--lm-fs-s);
+  line-height: 20px;
+  color: var(--c-sub);
+}
+.lm-card-box {
+  position: relative;
+  margin-top: 12px;
+  border-radius: 14px;
+  background: var(--c-soft);
+}
+.lm-card-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 14px;
+}
+.lm-card-grow {
+  flex: 1;
+  min-width: 0;
+}
+.lm-card-num {
+  max-width: 50%;
+  text-align: right;
+}
+.lm-card-box[data-lines] > * + *::before {
+  content: '';
+  position: absolute;
+  inset: 0 14px auto;
+  height: 1px;
+  background: var(--c-line);
+}
+.lm-card-acc {
+  position: relative;
+}
+.lm-app .lm-card button.lm-card-row:not(:disabled):active {
+  scale: 1;
+}
+.lm-app .lm-card button.lm-card-row:disabled {
+  opacity: 1;
+}
+.lm-card-acc > .lm-card-row:hover,
+.lm-card-more:hover,
+.lm-card-line > button:hover {
+  background: var(--c-hover);
+}
+/* Not the Bot's own face, which is drawn, not lined. */
+.lm-card svg:not(:where(.lm-bloub *)) {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lm-card .lm-card-chev {
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  color: var(--c-sub);
+  stroke-width: 1.6;
+  transition: transform 250ms var(--lm-caret);
+}
+[aria-expanded='true'] > .lm-card-chev {
+  transform: rotate(90deg);
+}
+.lm-card-sub {
+  padding: 0 14px 12px;
+  font-size: var(--lm-fs-s);
+  line-height: 20px;
+  color: var(--c-sub);
+}
+.lm-card-sub > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lm-card-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px -8px -4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: var(--lm-fs-s);
+  line-height: 20px;
+}
+.lm-card-more:first-child {
+  margin-top: -4px;
+}
+.lm-card-more > .lm-card-chev {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+.lm-card-btns + .lm-card-more {
+  margin-top: 10px;
+  color: var(--c-sub);
+}
+.lm-card-detail {
+  max-height: 220px;
+  padding-top: 8px;
+  overflow: auto;
+  font-size: var(--lm-fs-s);
+  line-height: 20px;
+  color: var(--c-sub);
+  white-space: pre-wrap;
+}
+.lm-card-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+/* 首个非填充按钮（如额度卡「不用接着做」）去掉左侧多余留白，与上方文字左对齐 */
+.lm-card-btns > .lm-card-b:first-child:not([data-main]) {
+  margin-left: -18px;
+}
+.lm-card-b {
+  min-height: 38px;
+  max-width: 100%;
+  padding: 7px 18px;
+  border-radius: 19px;
+  font-size: var(--lm-fs-m);
+  font-weight: var(--lm-w-b);
+  line-height: 24px;
+}
+.lm-card-b:hover {
+  background: var(--c-hover);
+}
+.lm-card-b[data-main] {
+  background: var(--lm-act);
+  color: var(--lm-on-act);
+}
+.lm-card-b[data-main]:not(:disabled):hover {
+  background: var(--lm-act-hover);
+}
+.lm-card-b[data-busy]::before {
+  content: '';
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 8px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: lm-card-turn 800ms linear infinite;
+}
+@keyframes lm-card-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.lm-card-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  font-size: var(--lm-fs-m);
+  line-height: 22px;
+}
+.lm-card-in > .lm-card-line {
+  margin-top: 4px;
+  padding: 11px 0 0;
+}
+.lm-card-line > span {
+  flex: 1;
+  min-width: 0;
+}
+.lm-card-line > button {
+  flex: none;
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: var(--lm-fs-s);
+  color: var(--c-sub);
+}
+.lm-card-line > button:hover {
+  color: var(--lm-ink);
+}
+.lm-card .lm-card-ok {
+  width: 18px;
+  height: 18px;
+}
+/* 几选一：底下那块白的滑到选中的那条 */
+.lm-card-pick > .lm-card-row {
+  z-index: 1;
+}
+.lm-card-thumb {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  right: 4px;
+  border-radius: 11px;
+  background: var(--lm-thumb);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+  transition: transform 300ms var(--lm-caret), height 300ms var(--lm-caret);
+}
+.lm-card-tick {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+.lm-card-tick > path {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  transition: stroke-dashoffset 220ms var(--lm-caret);
+}
+[aria-checked='true'] .lm-card-tick > path {
+  stroke-dashoffset: 0;
+}
+/* 清单 */
+.lm-card-square {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border: 1.5px solid var(--c-sub);
+  border-radius: 6px;
+  color: var(--lm-on-act);
+  transition: background-color 160ms, border-color 160ms, scale 250ms var(--lm-ease);
+}
+.lm-card-square > .lm-card-tick {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+.lm-card-row:hover > .lm-card-square {
+  border-color: var(--lm-ink);
+}
+.lm-card-row:active > .lm-card-square {
+  scale: 0.86;
+}
+[aria-checked='true'] > .lm-card-square {
+  border-color: var(--lm-act);
+  background: var(--lm-act);
+}
+.lm-card-name {
+  background: linear-gradient(currentColor, currentColor) 0 55% / 0 1px no-repeat;
+  transition: background-size 260ms var(--lm-caret), color 200ms;
+}
+[aria-checked='true'] .lm-card-name {
+  background-size: 100% 1px;
+  color: var(--c-sub);
+}
+.lm-card-bar {
+  height: 4px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--c-soft);
+}
+.lm-card-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--lm-ink);
+  transform-origin: left;
+  transition: transform 320ms var(--lm-caret);
+}
+/* 数字、计划 */
+.lm-card-big {
+  margin-top: 8px;
+  font-size: var(--lm-fs-b);
+  font-weight: var(--lm-w-t);
+  line-height: 36px;
+  letter-spacing: -0.01em;
+}
+.lm-card-big > small {
+  display: inline;
+  margin-left: 4px;
+  letter-spacing: 0;
+}
+.lm-card-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+/* 单出来的那一天占满一行 */
+.lm-card-tiles:not([data-numbers]) > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.lm-card-tiles > .lm-card-box {
+  margin: 0;
+  padding: 12px 14px;
+}
+.lm-card-tiles > .lm-card-box > small:first-child {
+  margin-bottom: 4px;
+}
+.lm-card-tiles .lm-card-big {
+  margin: 0;
+}
+.lm-card-tiles[data-numbers] {
+  grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr));
+}
+.lm-card-tiles[data-numbers='long'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+}
+/* 没画成卡片的那几句 */
+.lm-plain {
+  white-space: pre-wrap;
+}
+.lm-today-asks > .lm-card {
+  max-width: none;
+}
+@media (forced-colors: active) {
+  .lm-card-bar > i,
+  [aria-checked='true'] > .lm-card-square {
+    background: CanvasText;
+  }
+}

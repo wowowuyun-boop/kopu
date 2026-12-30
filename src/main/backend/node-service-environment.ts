@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import type { AppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { BackendBootstrap } from '../../shared/backend/backend-service-contract'
+import { lumaCliLauncherPath } from '../host/luma-cli-launcher'
 import { resolveOrcadPath } from '../orcad/host-runtime/orcad-app-paths'
 
 export function createDesktopBackendEnvironment(config: BackendBootstrap) {
@@ -16,7 +17,8 @@ export function createDesktopBackendEnvironment(config: BackendBootstrap) {
     },
     getAppPath: () => config.appPath,
     getVersion: () => config.build,
-    isPackaged: () => config.isPackaged
+    isPackaged: () => config.isPackaged,
+    getCliLauncherPath: () => lumaCliLauncherPath()
   })
 }
 

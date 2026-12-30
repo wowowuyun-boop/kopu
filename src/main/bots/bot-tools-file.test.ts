@@ -27,6 +27,7 @@ import { addBotTool, updateBotTool, type BotToolsHome } from './bot-tools-host'
 import { removeBotTool } from './bot-tools-removal'
 import { sessionMcpLaunchTools } from '../mcp-servers/session-mcp-launch'
 import {
+  botOwnTool,
   botOwnTools,
   botToolsPath,
   changeBotToolEntries,
@@ -145,6 +146,22 @@ describe("a bot's tools file", () => {
       url: notion.url,
       headers: { authorization: SECRET }
     })
+  })
+
+  it('lists a tool without the credentials in its URL or arguments', () => {
+    const detail = (server: Parameters<typeof botOwnTool>[0]): string => botOwnTool(server, tempDir('bot-home-')).detail
+    for (const args of [
+      ['--api-key', 'made-up'], ['--token=made-up'], ['--header', 'Authorization: ApiKey made-up'], ['-HX-Custom: made-up'],
+      ['https://acme.test/mcp?token=made-up'], ['postgres://user:made-up@db.test/app']
+    ]) {
+      expect(detail({ name: 'acme', command: 'npx', args })).not.toContain('made-up')
+    }
+    for (const url of ['https://acme.test/mcp?api_key=made-up&profile=prod', 'https://user:made-up@acme.test/mcp']) {
+      expect(detail({ name: 'acme', url })).not.toContain('made-up')
+    }
+    const plain = ['-y', '@acme/mcp@1.2.0', '--dir', 'C:\\srv\\data']
+    expect(detail({ name: 'acme', command: 'npx', args: plain })).toBe(`npx ${plain.join(' ')}`)
+    expect(detail({ name: 'notion', url: 'https://mcp.notion.com/mcp' })).toBe('https://mcp.notion.com/mcp')
   })
 
   it('moves values an older Orca left inline the first time the file is read', async () => {

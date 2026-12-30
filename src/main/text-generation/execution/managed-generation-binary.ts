@@ -13,6 +13,7 @@ import {
   inheritWindowsDiscoveryPath,
   readWindowsDiscoveryPath
 } from '../../pty/environment/windows-app-path'
+import { testedUserProgramByCommand } from '../../luma/luma-user-programs'
 import type { LocalGenerationTarget } from '../source-control-text-generation-types'
 
 /** The user's own resolved executable, else Orca's installed copy; null keeps the planned command.
@@ -31,6 +32,10 @@ export async function managedGenerationBinary(
     wslDistroForCommand(target.cwd, target.wslDistro)
   ) {
     return null
+  }
+  const tested = testedUserProgramByCommand(plan.binary)
+  if (tested) {
+    return tested
   }
   const env = mergeCommandEnvironment(target.env, plan.env, process.platform) ?? process.env
   if (target.env) {

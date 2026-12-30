@@ -17,11 +17,11 @@ module.exports = {
   createFileWithDacl: (path, sddl, data, strict) =>
     getAddon().createFileWithDacl(path, sddl, data, strict),
   readFileWithDacl: (path, maxBytes) => getAddon().readFileWithDacl(path, maxBytes),
-  readGenericCredential: (target) => getAddon().readGenericCredential(target),
+  readGenericCredential: (target) => getAddon().readGenericCredential('Luma.' + process.env.LUMA_MODE + '.' + target),
   writeGenericCredential: (target, user, data) =>
-    getAddon().writeGenericCredential(target, user, data),
+    getAddon().writeGenericCredential('Luma.' + process.env.LUMA_MODE + '.' + target, user, data),
   compareAndWriteGenericCredential: (target, user, data, expected) =>
-    getAddon().compareAndWriteGenericCredential(target, user, data, expected),
+    getAddon().compareAndWriteGenericCredential('Luma.' + process.env.LUMA_MODE + '.' + target, user, data, expected),
   grantAccess: (path, sid, mask, options) => getAddon().grantAccess(path, sid, mask, options),
   grantAccessAsync: (path, sid, mask, options) =>
     getAddon().grantAccessAsync(path, sid, mask, options),

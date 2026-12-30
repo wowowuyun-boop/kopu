@@ -65,11 +65,17 @@ export function botOfAddress<B extends Pick<Bot, 'id' | 'name'>>(
   name: string
 ): B | null {
   const key = name.toLowerCase()
-  return (
-    bots.find((bot) => bot.id === name) ??
-    bots.find((bot) => bot.name.toLowerCase() === key) ??
-    null
-  )
+  // Two of one name: neither is meant until one is named by its id.
+  const named = bots.filter((bot) => bot.name.toLowerCase() === key)
+  return bots.find((bot) => bot.id === name) ?? (named.length === 1 ? named[0]! : null)
+}
+
+/** How a command names this bot: by its name, or by its id where the name is shared or would break the quotes. */
+export function botCommandName(bot: Pick<Bot, 'id' | 'name'>, bots: readonly Pick<Bot, 'id' | 'name'>[] = []): string {
+  const key = bot.name.toLowerCase()
+  return /['"`$\\]/.test(bot.name) || bots.some((other) => other.id !== bot.id && other.name.toLowerCase() === key)
+    ? bot.id
+    : bot.name
 }
 
 /** `bot:<name>` as a shell argument. */

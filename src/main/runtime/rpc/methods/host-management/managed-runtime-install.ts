@@ -42,6 +42,8 @@ import { streamManagedRuntimeInstall } from './managed-runtime-install-stream'
 import { noteManagedReleasesRead, provideManagedAgentDetection } from './managed-copy-detection'
 import { hasExplicitTuiLaunchCommand } from '../../../../../shared/agent-launch/startup/tui-agent-launch-command-override'
 import { agentSessionInstallCommand } from '../../../../../shared/agent-session/lifecycle/launch/agent-session-setup-commands'
+import { mayDownloadPrograms, noteDownload, requireDownloads } from '../../../../luma/luma-downloads'
+import { replaceLostPrograms } from '../../../../luma/luma-replace-programs'
 import { removeTree } from '../../../../../shared/file-write/windows-transient-lock-removal'
 
 const installations = new Map<string, ManagedRuntimeInstallation>()
@@ -181,6 +183,10 @@ function agentCliInstallation(
   const dataDirectory = getProfileUserDataPath()
   const spec = acpLaunchSpecFor(agent)
   const findExternal = async (): Promise<boolean> => {
+    if (agent === 'claude' && process.env.LUMA_MODE === 'public') {
+      const { testedClaudeProgram } = await import('../../../../luma/luma-user-programs')
+      return (await testedClaudeProgram()) !== null
+    }
     const settings = runtime.requireStore().getSettings()
     if (!spec?.ignoreAgentCommandSetting && hasExplicitTuiLaunchCommand(settings, agent)) {
       return true
@@ -230,6 +236,9 @@ export function reclaimManagedRuntimeReleasesAtLaunch(runtime: OrcaRuntimeServic
     }
   }
   noteManagedReleasesRead()
+  void replaceLostPrograms(() => runtime.requireStore().getSettings(), (agent) =>
+    installationOf(agent, 'cli', runtime)
+  )
 }
 
 /** Orca's own agy and its retired ACP server; a file Windows still holds open goes next launch. */
@@ -287,14 +296,21 @@ export const MANAGED_RUNTIME_INSTALL_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: ManagedRuntimeAgentParams,
-    handler: async ({ agent }, ctx, emit) =>
-      streamManagedRuntimeInstall(agent, ctx, emit, {
+    handler: async ({ agent }, ctx, emit) => {
+      if (mayDownloadPrograms()) {
+        // Luma: so the card can say how big it is before anyone presses.
+        void selectedInstallation(agent, ctx.runtime)
+          .lookUp()
+          .catch(() => undefined)
+      }
+      return streamManagedRuntimeInstall(agent, ctx, emit, {
         selected: async () => selectedInstallation(agent, ctx.runtime),
         all: installationPrograms(agent).map((program) =>
           installationOf(agent, program, ctx.runtime)
         ),
         revisions: revisionClockFor(agent)
       })
+    }
   }),
   defineMethod({
     name: 'managedRuntime.install',
@@ -302,8 +318,9 @@ export const MANAGED_RUNTIME_INSTALL_METHODS = [
     share: 'not-shared',
     params: ManagedRuntimeAgentParams,
     handler: async ({ agent, program }, { runtime }) => {
+      requireDownloads()
       const installation = selectedInstallation(agent, runtime, program)
-      installation.install()
+      noteDownload(agent, installation, installation.install())
       return installation.status()
     }
   }),

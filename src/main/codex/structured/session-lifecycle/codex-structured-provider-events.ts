@@ -4,6 +4,11 @@ import type { CodexJournalTranslationAdmission } from '../journal/codex-structur
 import * as codexRewind from '../threads/codex-structured-rewind'
 import type { CodexSession, CodexStructuredSessionEvent } from './codex-structured-session-state'
 import { readCodexThreadId } from '../../app-server/codex-structured-thread-facts'
+import { noteLumaAsk } from '../../../luma/luma-asks'
+import { LumaCodexChanges, lumaCodexAnswer, lumaCodexConnectedAsk, lumaCodexQuiet } from '../../../luma/luma-codex-guard'
+
+/** What each running agent said a step would change. */
+const lumaChanges = new WeakMap<CodexSession, LumaCodexChanges>()
 
 type EmitCodexEvent = (
   session: CodexSession,
@@ -46,6 +51,11 @@ export function deliverCodexNotification(
     return { accepted: true }
   }
   const threadId = readCodexThreadId(params) ?? session.threadId
+  if (process.env.LUMA_ROOT) {
+    const changes = lumaChanges.get(session) ?? new LumaCodexChanges()
+    lumaChanges.set(session, changes)
+    changes.observe(method, params)
+  }
   // Settle echoes in the translator, where replay-stable ordinals are assigned.
   return emit(session, {
     type: 'notification',
@@ -58,6 +68,11 @@ export function deliverCodexNotification(
   })
 }
 
+const readItemId = (params: unknown): string | null => {
+  const id: unknown = typeof params === 'object' && params !== null ? Reflect.get(params, 'itemId') : null
+  return typeof id === 'string' ? id : null
+}
+
 export function deliverCodexServerRequest(
   sessionId: string,
   session: CodexSession | undefined,
@@ -65,6 +80,21 @@ export function deliverCodexServerRequest(
   emit: EmitCodexEvent
 ): CodexJournalTranslationAdmission {
   if (!session) {
+    return { accepted: true }
+  }
+  const permissions = session.permissions
+  const luma =
+    process.env.LUMA_ROOT && !session.readOnly && permissions && (permissions.appliedMode ?? permissions.acquiredMode) === 'full-access'
+      ? lumaCodexAnswer(request, {
+          sessionId,
+          cwd: permissions.cwd,
+          changes: lumaChanges.get(session)?.of(readItemId(request.params)) ?? null
+        })
+      : process.env.LUMA_ROOT && !session.readOnly && permissions
+        ? lumaCodexQuiet(request, { sessionId, cwd: permissions.cwd })
+        : null
+  if (luma && 'reply' in luma) {
+    session.connection.respond(request.id, luma.reply)
     return { accepted: true }
   }
   const disposition = disposeCodexServerRequest(
@@ -92,6 +122,20 @@ export function deliverCodexServerRequest(
     return admission
   }
   const prompt = disposition.prompt
+  const askToNote =
+    luma && 'ask' in luma
+      ? luma.ask
+      : process.env.LUMA_ROOT && !session.readOnly && permissions
+        ? lumaCodexConnectedAsk(request, { sessionId, cwd: permissions.cwd })
+        : null
+  if (askToNote) {
+    try {
+      noteLumaAsk(prompt.codexItemId, askToNote)
+    } catch (error) {
+      // Asked all the same, only without the reason.
+      console.warn('[luma] why a step waits could not be written down', error)
+    }
+  }
   const admission = emit(session, {
     type: 'prompt',
     sessionId,

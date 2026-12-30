@@ -26,6 +26,7 @@ import { agentNoUpdateText } from '@/components/agent/status/agent-no-update-tex
 import { useNow, useNowSnapshot } from '@/lib/window-activity/use-now'
 import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { translate } from '@/i18n/i18n'
+import { localizedVerdictLine } from '@/lib/agent-status-verdict-words'
 import { compactAgentStatusLine } from '../../../../../../shared/agent-status/presentation/agent-compact-status'
 import { getCompactAgentLineOrder } from './worktree-card-compact-agent-line-order'
 import type { ProgramStatusPresentation } from '../../../../../../shared/program-status/presentation'
@@ -50,7 +51,7 @@ export function getCompactAgentStatus(
   t?: Translate
 ): string | null {
   const tr = t ?? translate
-  return compactAgentStatusLine({
+  const line = compactAgentStatusLine({
     entry: agent.entry,
     state: agent.state,
     presentation,
@@ -64,6 +65,7 @@ export function getCompactAgentStatus(
       ? { lastAssistantMessage: lastAssistantMessageOverride }
       : {})
   })
+  return line === null ? null : localizedVerdictLine(line)
 }
 
 export function getCompactAgentSecondary(

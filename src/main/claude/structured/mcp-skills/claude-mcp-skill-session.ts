@@ -50,7 +50,7 @@ export function resolveClaudeStdioServer(
 
 async function readSessionOAuthMetadata(session: ClaudeSession): Promise<S.ClaudeOAuthMetadata> {
   const { claudeConfigDir: dir, account, accountRecipe: recipe } = session.initialization ?? {}
-  if (!dir) {
+  if (process.env.LUMA_ROOT || process.env.LUMA_MODE==='public' || !dir) {
     return {}
   }
   const managed = account === 'managed'

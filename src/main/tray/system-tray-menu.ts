@@ -15,6 +15,14 @@ export function safeMenuAction(action: () => void): () => void {
   }
 }
 
+export function lumaTrayMenu(opts: SystemTrayOptions, words: string | null): TrayMenuItem[] {
+  return [
+    ...(words ? ([{ label: words, enabled: false }, { type: 'separator' }] satisfies TrayMenuItem[]) : []),
+    { id: 'open', label: '打开 Kopu', click: safeMenuAction(() => opts.onOpen()) },
+    { id: 'quit', label: '退出 Kopu', click: safeMenuAction(() => opts.onQuit()) }
+  ]
+}
+
 export function buildTrayMenu(opts: SystemTrayOptions, devLabel: string | null): TrayMenuItem[] {
   return [
     ...(devLabel

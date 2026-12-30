@@ -35,6 +35,8 @@ import {
 import { stageSentSessionRequest } from './sent-session-request-recovery'
 import type { SentSessionRequestReceiptKey } from '../../../../orchestration/db/mutation-receipts/mutation-receipt-store'
 import type { z } from 'zod'
+import { reportAlreadyDelivered } from '../../../../../luma/luma-jobs'
+import { lumaTakesFailure } from '../../../../../luma/luma-job-watch'
 
 type SendParamsInput = z.infer<typeof SendParams>
 
@@ -200,6 +202,14 @@ export function sendPointToPointMessage(args: {
             }
           : { message: exposeMessage(msg) }
       )
+      if (
+        (reconciled.action === 'completed' && reportAlreadyDelivered(dispatch?.id)) ||
+        (reconciled.action === 'failed' && lumaTakesFailure(dispatch?.id))
+      ) {
+        // The owner has the result; the Bot hears of it beside their next message instead of a turn now.
+        db.markAsRead([msg.id], { kind: 'orca' })
+        return recordReceiptForPostCommitNudge(recordMutationReceipt, receipt, () => undefined)
+      }
       return recordReceiptForPostCommitNudge(recordMutationReceipt, receipt, () =>
         runtime.notifyMessageArrived(msg.to_handle, msg.type)
       )

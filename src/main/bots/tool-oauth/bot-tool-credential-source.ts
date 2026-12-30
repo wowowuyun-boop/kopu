@@ -1,6 +1,12 @@
 // What the relay asks for each call: the real address and headers for one bot credential, from saved
 // headers, a source Orca fills (a hub's key), or Orca's own sign-in, which it refreshes here.
 import { createHash } from 'node:crypto'
+import {
+  GITHUB_CLIENT_ID,
+  GITHUB_MCP_EXCLUDE_TOOLS,
+  GITHUB_MCP_TOOLSETS,
+  isGitHubMcpUrl
+} from '../../../shared/luma/github'
 import { botToolCredentialsReader, type BotToolCredential } from '../bot-tool-credentials'
 import { botToolUrlOf } from '../bot-tools-path'
 import type { BotToolOAuthKey } from './bot-tool-oauth'
@@ -95,10 +101,17 @@ export function botToolCredentialSource(
           ? { kind: 'unavailable' }
           : { kind: 'sign-in-needed' }
       }
+      const extraHeaders: Record<string, string> =
+        isGitHubMcpUrl(signIn.url) || signIn.record.client?.client_id === GITHUB_CLIENT_ID
+          ? {
+              'x-mcp-toolsets': GITHUB_MCP_TOOLSETS,
+              'x-mcp-exclude-tools': GITHUB_MCP_EXCLUDE_TOOLS
+            }
+          : {}
       return {
         kind: 'ready',
         url: signIn.url,
-        headers: { authorization: `Bearer ${grant.token}` },
+        headers: { ...extraHeaders, authorization: `Bearer ${grant.token}` },
         session: digest(['oauth', signIn.url, grant.grant]),
         bearer: grant.token
       }

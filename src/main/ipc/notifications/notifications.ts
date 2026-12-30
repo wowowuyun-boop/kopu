@@ -27,6 +27,7 @@ import {
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 import { isStructuredAttentionRead } from '../../../shared/agent-session/view/agent-session-attention'
 import { registerStructuredPromptSettleHandlers } from './structured-prompt-settle-ipc'
+import { afterLuma } from '../../luma/luma-tell'
 import { isOwnerWorkPane } from '../../bots/team-share/work-person'
 
 const NOTIFICATION_PERMISSION_IPC_CHANNELS = [
@@ -217,8 +218,13 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
               : null,
             readAuthorizationStatus: readNotificationAuthorizationStatus,
             recordDeliveryOutcome: recordNotificationDeliveryOutcome,
-            deliverNative: (args, notificationOptions, settings) =>
-              deliverNativeNotification(args, notificationOptions, settings, runtime),
+            deliverNative: (args, notificationOptions, settings) => {
+              const show = () =>
+                deliverNativeNotification(args, notificationOptions, settings, runtime)
+              return process.env.LUMA_ROOT && args.source === 'agent-task-complete'
+                ? afterLuma(args.worktreeId, show, { delivered: false, reason: 'cooldown' })
+                : show()
+            },
             platform: process.platform,
             now: () => Date.now(),
             wasRead: announced.wasRead,

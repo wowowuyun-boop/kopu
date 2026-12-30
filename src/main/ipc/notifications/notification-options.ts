@@ -109,14 +109,27 @@ function buildAgentTaskCompleteNotificationOptions(
   const statusText = formatAgentNotificationStatusText(args, translate)
 
   return {
-    title: `${worktreeContext} - ${agentLabel} ${statusText}`,
+    title: process.env.LUMA_ROOT
+      ? lumaTitle(worktreeContext, args)
+      : `${worktreeContext} - ${agentLabel} ${statusText}`,
     body:
       buildAgentTaskCompleteRichBody(args, translate) ??
+      (process.env.LUMA_ROOT ? '点开看看。' : null) ??
       fillNotificationPlaceholders(
         translate('notifications.agentTaskComplete.fallbackBody', '{{agentLabel}} {{statusText}}.'),
         { agentLabel, statusText }
       )
   }
+}
+
+/** The Bot by its name alone; which program it runs on is nothing the owner asked. */
+function lumaTitle(bot: string, { agentState, agentTurnOutcome }: NotificationDispatchRequest): string {
+  if (agentState === 'blocked' || agentState === 'waiting') {
+    return `${bot}在等你决定`
+  }
+  return agentTurnOutcome === 'failure' || agentTurnOutcome === 'interruption'
+    ? `${bot}没做完`
+    : bot
 }
 
 // Announce finished only for proved terminal state or an expired snapshot's completion signal (#4375).

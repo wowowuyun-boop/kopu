@@ -76,7 +76,7 @@ function clientMetadata(redirectUri: string, metadata: AuthorizationServerMetada
       ? 'client_secret_post'
       : undefined
   return {
-    client_name: 'Orca',
+    client_name: process.env.LUMA_ROOT ? 'Kopu' : 'Orca',
     redirect_uris: [redirectUri],
     grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'],

@@ -63,8 +63,9 @@ export function NativeChatEmptyState({
           fadeClassName
         )}
       >
-        <div className="native-chat-empty-state-content flex w-full shrink-0 flex-col items-center gap-3 p-6 text-center">
+        <div data-luma-welcome={kind === "empty" ? "" : undefined} className="native-chat-empty-state-content flex w-full shrink-0 flex-col items-center gap-3 p-6 text-center">
           <div className="native-chat-empty-state-icon empty:hidden">
+            {kind === 'empty' && <span className="luma-card-name">{shownPersona?.name || (agent ? formatAgentTypeLabel(agent) : 'Luma')}</span>}
             {shownPersona ? (
               shownPersona.icon
             ) : (

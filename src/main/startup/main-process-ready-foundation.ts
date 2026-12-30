@@ -99,7 +99,7 @@ export async function initializeReadyFoundation(): Promise<void> {
   if (process.platform === 'win32') {
     app.setAppUserModelId(getWindowsNotificationAppUserModelId())
   }
-  scheduleWindowsToastActivatorRegistration()
+  void scheduleWindowsToastActivatorRegistration
   // Post-ready naming preserves packaged Keychain identity; dev already renamed before ready.
   app.setName(identity.appName)
   // Older builds put an unread count on the dock icon; clear any that is still showing.
@@ -147,7 +147,7 @@ export async function initializeReadyFoundation(): Promise<void> {
   }
   const profile = ensureActiveOrcaProfile()
   state.activeOrcaProfile = profile
-  await initializeTeamCapabilities(getProfileUserDataPath(), profile.profile)
+  const teamCapabilitiesReady = initializeTeamCapabilities(getProfileUserDataPath(), profile.profile)
   // Read durable browser hosting ID before window argv stamps it or renderer and lease ownership diverge.
   initializeBrowserClientHostId(profile.profileDirectory)
   // Recover journaled conversions before the profile opens, on every platform.
@@ -164,8 +164,11 @@ export async function initializeReadyFoundation(): Promise<void> {
   // Why before the store loads: its pane normalization tells a moved project's retained rows from
   // a rival host's, and no handler or runtime may give a moving project a new terminal.
   // Saved drive answers first: the fence and the move prune read them and never a drive.
-  const classifyProjectDrives = await loadWslMappedDriveStartup(userDataPath, state.isServeMode)
-  await loadWslMoveFenceAndMovedChats(userDataPath)
+  const [, classifyProjectDrives] = await Promise.all([
+    teamCapabilitiesReady,
+    loadWslMappedDriveStartup(userDataPath, state.isServeMode),
+    loadWslMoveFenceAndMovedChats(userDataPath)
+  ])
   const profileState = await createProfileStateStoreForStartup({
     userDataPath: getProfileUserDataPath(),
     dataFile: profile.dataFile,
@@ -295,21 +298,23 @@ export async function initializeReadyFoundation(): Promise<void> {
     updateHookTransport(agentHookServer, LazyWslHookRelay, updates, settings)
   })
   applyAppIcon(nativeSettings.getSettings().appIcon)
-  await prepareFirstRunEducationState(store, {
-    isDev: !app.isPackaged,
-    isServeMode: state.isServeMode
-  })
   // Install the proxy resolver before partitions materialize.
   setBrowserNetworkProxySettingsResolver(() => nativeSettings.getSettings())
   installPreviewProtocolHandlers()
   registerLazyDocPreviewGrantHandlers()
   // Session setup needs the extension support decision before loading profiles.
-  await initializeBrowserExtensionSupportIfEnabled({
-    enabled:
-      nativeSettings.getSettings().browserExtensionsEnabled !== false &&
-      !isTeamBrowserExtensionsBlocked(),
-    savedBrowserTabs: store
-  })
+  await Promise.all([
+    prepareFirstRunEducationState(store, {
+      isDev: !app.isPackaged,
+      isServeMode: state.isServeMode
+    }),
+    initializeBrowserExtensionSupportIfEnabled({
+      enabled:
+        nativeSettings.getSettings().browserExtensionsEnabled !== false &&
+        !isTeamBrowserExtensionsBlocked(),
+      savedBrowserTabs: store
+    })
+  ])
   await startDesktopBrowserHub({
     orcaProfileId: profile.profile.id,
     profileDirectory: profile.profileDirectory,

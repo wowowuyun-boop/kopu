@@ -38,6 +38,8 @@ export function newBotRecord(
     ...(input.importFrom ? { importedFrom: importedFrom(input.importFrom) } : {}),
     linear: null,
     github: null,
+    // Kopu: an app the owner connected is every Bot's, a new one's too, until turned off for it.
+    ...(process.env.LUMA_ROOT ? { hostMcpServers: true } : {}),
     createdAt: now,
     updatedAt: now
   }

@@ -1,0 +1,60 @@
+/* 开场窗口。整块盖在桌面上，除了画面什么都没有。 */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+  cursor: default;
+  user-select: none;
+}
+body > * {
+  position: absolute;
+}
+body > canvas,
+.op-dark {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.op-dark {
+  background: #0d1430;
+  opacity: 0;
+}
+.op-card {
+  visibility: hidden;
+  background: var(--lm-page);
+  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, #28323e 16%, transparent),
+    0 24px 70px color-mix(in srgb, #28323e 46%, transparent);
+}
+.op-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.op-inner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.op-light {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 45%, #fffaf0, #ffefca 60%, #ffd58b);
+}
+.op-perch {
+  inset: 0 0 auto;
+  overflow: hidden;
+}
+.op-bot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transform-origin: 50% 82.8%;
+}

@@ -127,6 +127,47 @@ export function scheduleMacMainCompileCachePrune(
   return true
 }
 
+const LUMA_COMPILE_CACHE_FLUSH_FALLBACK_MS = 15_000
+const LUMA_COMPILE_CACHE_FLUSH_SETTLE_MS = 500
+
+/** Flushes Kopu's per-user V8 compile cache shortly after first paint so subsequent starts skip CJS parsing even after abrupt exits. */
+export function scheduleLumaMainCompileCacheFlush(
+  options: {
+    isPackaged?: boolean
+    env?: NodeJS.ProcessEnv
+    api?: CompileCacheGenerateApi
+    schedule?: (task: () => void, fallbackMs: number) => void
+    fallbackMs?: number
+    settleMs?: number
+  } = {}
+): boolean {
+  const isPackaged = options.isPackaged ?? app.isPackaged
+  const env = options.env ?? process.env
+  const api = options.api ?? module
+  if (
+    isPackaged ||
+    !env.LUMA_ROOT ||
+    env[MAIN_COMPILE_CACHE_GENERATE_ENV] ||
+    typeof api.flushCompileCache !== 'function' ||
+    !api.getCompileCacheDir?.()
+  ) {
+    return false
+  }
+  const schedule = options.schedule ?? runAfterFirstWindowShown
+  const settleMs = options.settleMs ?? LUMA_COMPILE_CACHE_FLUSH_SETTLE_MS
+  schedule(() => {
+    const timer = setTimeout(() => {
+      try {
+        api.flushCompileCache?.()
+      } catch {
+        // Best-effort cache write must never affect the running app.
+      }
+    }, settleMs)
+    timer.unref?.()
+  }, options.fallbackMs ?? LUMA_COMPILE_CACHE_FLUSH_FALLBACK_MS)
+  return true
+}
+
 function isPathInside(
   parentDir: string,
   childPath: string,

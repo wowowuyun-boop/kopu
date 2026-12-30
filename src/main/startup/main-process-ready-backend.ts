@@ -113,7 +113,7 @@ export async function initializeBackendOwnedMainProcessReady(
   if (process.platform === 'win32') {
     app.setAppUserModelId(getWindowsNotificationAppUserModelId())
   }
-  scheduleWindowsToastActivatorRegistration()
+  void scheduleWindowsToastActivatorRegistration
   app.setName(identity.appName)
   if (process.platform === 'darwin') {
     app.dock?.setBadge('')

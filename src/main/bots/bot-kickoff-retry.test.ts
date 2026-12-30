@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { AgentJournalTurnLifecycle } from '../../shared/agent-session/journal/agent-journal-turn-lifecycle'
 import type {
   AgentJournalRenderItem,
   AgentJournalSubmission
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { nativeChatKickoffEnded } from '../../shared/bots/bot-first-screen'
-import { botKickoffFingerprint, kickoffNeedsRetry } from './bot-kickoff-retry'
+import { botKickoffFingerprint, kickoffNeedsRetry, retryBotKickoff } from './bot-kickoff-retry'
 
 function kickoff(
   dispatch: Pick<AgentJournalSubmission, 'dispatchState' | 'reason' | 'recovered'>
@@ -81,5 +81,24 @@ describe('a kickoff whose agent ended before acknowledging it', () => {
       nativeChatKickoffEnded({ isWorking: false, latestTurn: null, submissions: [restarted] })
     ).toBe(true)
     expect(kickoffNeedsRetry('session-1', { items: [], submissions: [restarted] })).toBe(true)
+  })
+})
+
+describe('Kopu', () => {
+  it('sends the first hello once a model is there, and never into a chat that has begun', async () => {
+    vi.stubEnv('LUMA_ROOT', 'C:\\data')
+    const send = vi.fn(async () => {})
+    const ask = (sends: { clientMessageId: string; fingerprint: string }[], asked = true) =>
+      retryBotKickoff(
+        { id: 'b', name: 'b', firstRun: true, chatSessionId: 'session-1' },
+        { fingerprints: async () => sends, snapshot: async () => ({ items: [], submissions: [] }), send },
+        asked
+      )
+    expect(await ask([], false)).toBe(false)
+    expect(await ask([{ clientMessageId: 'm', fingerprint: 'the owner spoke' }])).toBe(false)
+    expect(send).not.toHaveBeenCalled()
+    expect(await ask([])).toBe(true)
+    expect(send).toHaveBeenCalledTimes(1)
+    vi.unstubAllEnvs()
   })
 })

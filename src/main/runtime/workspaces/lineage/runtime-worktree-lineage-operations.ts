@@ -31,6 +31,10 @@ export abstract class RuntimeWorktreeLineageOperations extends OrcaRuntimeWithRe
   }
 
   getNestedWorkerMaxDepth(): number {
+    // Luma keeps one layer: a Bot hands work out, whoever takes it does it.
+    if (process.env.LUMA_ROOT) {
+      return 1
+    }
     return resolveNestedWorkerMaxDepth({
       nestedWorkerMaxDepth: this.store?.getSettings?.()?.nestedWorkerMaxDepth
     })

@@ -307,7 +307,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     helpMenu
   ]
 
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+  Menu.setApplicationMenu(process.env.LUMA_ROOT ? null : Menu.buildFromTemplate(template))
 }
 
 let lastRegisterOptions: RegisterAppMenuOptions | null = null

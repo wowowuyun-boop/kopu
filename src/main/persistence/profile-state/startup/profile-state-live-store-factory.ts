@@ -59,6 +59,14 @@ export async function createLiveProfileStateStore(
     }
   })
   try {
+    // Hydrate secrets in memory while the SQLite worker runs integrity/revision checks off-main.
+    const protectedSecrets = new ProtectedSecretPersistence()
+    const hydratedParsedPromise = hydrateProfileSecretsForLoad(
+      protectedSecrets,
+      parsed,
+      serializedState
+    )
+    hydratedParsedPromise.catch(() => {})
     // Newly created and migrated databases were just validated. Existing files still need
     // the worker's off-main integrity check, schema upgrades and writable revision fence.
     if (prepared.classification === 'sqlite-only' || prepared.classification === 'both') {
@@ -76,12 +84,7 @@ export async function createLiveProfileStateStore(
     if (skipLayoutOwnerLoadRepairs) {
       console.error('[persistence] Skipping layout repairs at load until the profile copy succeeds')
     }
-    const protectedSecrets = new ProtectedSecretPersistence()
-    const hydratedParsed = await hydrateProfileSecretsForLoad(
-      protectedSecrets,
-      parsed,
-      serializedState
-    )
+    const hydratedParsed = await hydratedParsedPromise
     const initialAuthorityState =
       initial.takeParsedState || hydratedParsed !== undefined
         ? { authority, takeParsedState: () => hydratedParsed }

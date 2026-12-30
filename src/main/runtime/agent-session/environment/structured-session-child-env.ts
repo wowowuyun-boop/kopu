@@ -4,6 +4,7 @@
  * Empty remote selectors to mask the parent env; explicit flags still work, and login profiles can re-export selectors.
  * Omit pane identity: hooks and mobile status assume a live PTY leaf. Resolve worker identity at every spawn, including recovery and clear. */
 
+import { delimiter, join } from 'node:path'
 import {
   getAppEnvironment,
   hasAppEnvironment
@@ -137,7 +138,17 @@ function applyThisAppCli(env: Record<string, string>): Record<string, string> {
       "[structured-session] This app's CLI launcher did not resolve; the session's child has no ORCA_CLI_COMMAND."
     )
   }
+  withLumaPowerShell(env)
   return set
+}
+
+/** Agents that start Windows PowerShell themselves find Luma's first, which sets Luma's proxy. */
+function withLumaPowerShell(env: Record<string, string>): void {
+  if (process.platform !== 'win32' || !process.env.LUMA_BIN) {
+    return
+  }
+  const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
+  env[key] = [join(process.env.LUMA_BIN, 'shim'), env[key]].filter(Boolean).join(delimiter)
 }
 
 /** A sealed child's environment without its caller identity; the structured marker stays, so

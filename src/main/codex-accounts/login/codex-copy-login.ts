@@ -1,3 +1,4 @@
+import { lumaAgentProxy } from '../../luma/luma-agent-proxy'
 import { assertWslDistroAllowed } from '@orca/process-host/wsl-distro-allowlist'
 import { CODEX_LOGIN_CANCELLED_MESSAGE } from '../../../shared/agent-accounts/codex/codex-auth-errors'
 import type { WslUncPathInfo } from '../../../shared/file-access/wsl-paths'
@@ -39,7 +40,7 @@ export async function copyCodexLoginLink(options: {
         command,
         args,
         cliPath: wsl ? null : command,
-        env: wsl ? undefined : { CODEX_HOME: home },
+        env: wsl ? undefined : { CODEX_HOME: home, ...(process.env.LUMA_MODE === 'public' ? await lumaAgentProxy('codex') : {}) },
         timeoutMs: options.timeoutMs,
         signal: controller.signal,
         onNotification(method, params) {

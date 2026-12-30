@@ -15,6 +15,7 @@ import {
   waitForCodexWriterRelease
 } from '../../app-server/codex-thread-closings'
 import type { CodexStructuredPermissionPolicy } from '../../../../shared/agent-launch/permissions/codex-permission-policy'
+import { lumaCodexThreadConfig } from '../../../luma/luma-codex-guard'
 import { readCodexThreadId } from '../../app-server/codex-structured-thread-facts'
 import {
   readCodexSandboxPolicy,
@@ -109,11 +110,17 @@ export async function openCodexThread(
   signal?: AbortSignal
 ): Promise<CodexOpenedThread> {
   const resumeThreadId = launch.resumeThreadId
-  const config = { ...launch.threadConfig, ...shellEnvironmentSetConfig(launch.commandEnv) }
+  const config = {
+    ...launch.threadConfig,
+    ...shellEnvironmentSetConfig(launch.commandEnv),
+    ...(await lumaCodexThreadConfig(connection, launch))
+  }
   const threadSettings = {
     cwd: launch.cwd,
     ...launch.permissionPolicy,
-    ...(Object.keys(config).length > 0 ? { config } : {})
+    ...(Object.keys(config).length > 0 ? { config } : {}),
+    // On resume too: Codex doesn't save these, and a compaction rebuilds the context without them.
+    ...(launch.developerInstructions ? { developerInstructions: launch.developerInstructions } : {})
   }
   const startThread = (): Promise<unknown> => {
     throwIfSignalAborted(signal)
@@ -124,11 +131,7 @@ export async function openCodexThread(
         // Codex shows a server's form in Full Access only on a user thread.
         threadSource: 'user',
         ...(launch.ephemeral ? { ephemeral: true } : {}),
-        ...(launch.model ? { model: launch.model } : {}),
-        // A resumed thread keeps the instructions it started with; Codex ignores new ones.
-        ...(launch.developerInstructions
-          ? { developerInstructions: launch.developerInstructions }
-          : {})
+        ...(launch.model ? { model: launch.model } : {})
       },
       { timeoutMs }
     )
@@ -277,7 +280,7 @@ export function reportedCodexPermissionMode(reply: Record<string, unknown>): str
   if (readOnly) {
     return 'read-only'
   }
-  if (full && approval === 'never') {
+  if (full && (approval === 'never' || (process.env.LUMA_ROOT && approval === 'untrusted'))) {
     return 'full-access'
   }
   // Orca's Ask is read-only, so a writable workspace is never named Ask: it edits without asking.

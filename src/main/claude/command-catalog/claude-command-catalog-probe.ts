@@ -29,6 +29,8 @@ export function createClaudeCommandCatalogProbe(
   deps: ClaudeModelCatalogProbeDeps
 ): ClaudeCommandCatalogProbe {
   return async ({ cwd, accountHomePath, isCurrent, signal, discovery }) => {
+    // Kopu discovers commands from its guarded live session only.
+    if (process.env.LUMA_ROOT || process.env.LUMA_MODE === 'public') return []
     const stdout = await runClaudeListing(deps, {
       accountHomePath,
       cwd,

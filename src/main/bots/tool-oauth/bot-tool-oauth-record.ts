@@ -38,7 +38,9 @@ export const BotToolOAuthRecordSchema = lazyZodSchema(() =>
     /** Why the app refused the stored sign-in, so the row asks for a new one. */
     lost: z.enum(['grant', 'client']).optional(),
     /** Why the last sign-in couldn't start; cleared by the next sign-in or a sign-out. */
-    problem: z.enum(['unsupported', 'unreachable']).optional()
+    problem: z.enum(['unsupported', 'unreachable']).optional(),
+    /** Optional non-secret account handle (e.g. GitHub username) for display in Connections UI. */
+    account: z.string().optional()
   })
 )
 export type BotToolOAuthRecord = z.infer<typeof BotToolOAuthRecordSchema>

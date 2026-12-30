@@ -207,6 +207,13 @@ export function patchPackagedProcessPath(): void {
 }
 
 export function configureDevUserDataPath(isDev: boolean): void {
+  if(process.env.LUMA_MODE) {
+    const home = process.env.LUMA_ROOT
+    if (!home || !process.env.ORCA_USER_DATA_PATH || resolve(home,'profile') !== process.env.ORCA_USER_DATA_PATH || resolve(home,'home') !== homedir()) throw new Error('Luma profile mismatch')
+    app.setPath('home',homedir())
+    app.setPath('userData',process.env.ORCA_USER_DATA_PATH)
+    return
+  }
   const e2eConfig = getMainE2EConfig()
   if (e2eConfig.userDataDir) {
     // Isolate each E2E launch from persisted profiles while leaving the real packaged profile untouched.

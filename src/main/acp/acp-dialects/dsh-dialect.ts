@@ -1,9 +1,17 @@
 import type { StructuredAgentListedSelection } from '../../native-chat/agent-session-wire/providers/structured-agent-definition'
 import type { AcpDialect, AcpListedChatModel } from './acp-dialect'
+import { isRecord } from '../../../shared/agent-status/child-work/agent-status-child-work-value-guards'
 import { acpErrorDataWords, type AcpAgentError } from '../transport/acp-errors'
+import { readProviderRetry } from '../../../shared/agent-session/failures/agent-session-failure'
 import { parseDshModelTuple } from '../../../shared/agent-session/options/model-catalog/dsh-model-id'
 
 const DSH_PROVIDER_DEFAULT_EFFORT = 'default'
+
+/** Set by the plugin Orca mounts (`dsh-acp-launch-spec`): DSH logs each scheduled retry of a failed
+ *  model call as `llm/retry`, which its own ACP server does not pass on. */
+export const DSH_RETRY_META = 'orca/dsh-retry'
+/** Set by the same plugin while DSH sums up a long chat by itself, which its ACP server does not say. */
+export const DSH_COMPACTION_META = 'orca/dsh-compaction'
 
 const DSH_AUTH_PATTERN =
   /no api key for provider route|deepseek_api_key|api key.*missing|unauthorized|authentication required|invalid api key|not signed in/i
@@ -135,6 +143,7 @@ export const DSH_ACP_DIALECT: AcpDialect = {
   linksFileMentions: true,
   unlistedChatModel: resolveDshUnlistedChatModel,
   listedSelection: dshListedModelSelection,
+  unknownModelOption: (error) => /^unknown model option(?::|$)/i.test(dshErrorDetail(error)),
   sessionInOtherFolder: (error) => /session cwd does not match/i.test(dshErrorMessage(error)),
   reopenRefusedKeepSession: (error) =>
     /session is already active|DSH cannot apply this permission/i.test(dshErrorMessage(error)),
@@ -142,5 +151,16 @@ export const DSH_ACP_DIALECT: AcpDialect = {
   authenticationRequired: (error) => DSH_AUTH_PATTERN.test(dshErrorMessage(error)),
   // Only the rejection itself: a non-fatal server's warning reaches stderr, never this reply.
   startupMcpServerFailure: (error) => DSH_MCP_CLIENT_FAILURE.exec(dshErrorDetail(error))?.[1],
+  providerRetry: (update) =>
+    update.sessionUpdate === 'session_info_update'
+      ? readProviderRetry(update._meta?.[DSH_RETRY_META])
+      : undefined,
+  compactionUpdate: (update) => {
+    const meta = update.sessionUpdate === 'session_info_update' ? update._meta?.[DSH_COMPACTION_META] : undefined
+    // How it ended is DSH's to say: a failed one goes on or fails the turn by itself.
+    return isRecord(meta) && typeof meta.id === 'string'
+      ? { compactionId: meta.id, status: meta.running === true ? 'in_progress' : 'completed' }
+      : undefined
+  },
   promptErrorDetail: (error) => dshErrorDetail(error) || undefined
 }

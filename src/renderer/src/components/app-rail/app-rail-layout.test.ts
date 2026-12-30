@@ -24,7 +24,7 @@ describe('selectLeftColumnWidth', () => {
       selectLeftColumnWidth(
         state({ settings: { experimentalAppRail: true, appRailAutoHide: false } })
       )
-    ).toBe(420)
+    ).toBe(444)
     expect(
       selectLeftColumnWidth(
         state({ settings: { experimentalAppRail: true, appRailAutoHide: true } })
@@ -40,7 +40,7 @@ describe('selectLeftColumnWidth', () => {
           settings: { experimentalAppRail: true, appRailAutoHide: false }
         })
       )
-    ).toBe(40)
+    ).toBe(64)
     expect(selectLeftColumnWidth(state({ activeView: 'settings' }))).toBe(0)
   })
 })

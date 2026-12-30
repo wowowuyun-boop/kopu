@@ -20,6 +20,10 @@ const escapeHtml = (text: string): string =>
 const CHECK_MARK = '<path d="m5 12 4 4L19 6"></path>'
 const CROSS_MARK = '<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>'
 
+/** What the browser shows is Kopu's when it is Kopu that asked for the sign-in. */
+export const callbackWords = (text: string): string =>
+  process.env.LUMA_ROOT ? text.replaceAll('Orca', 'Kopu') : text
+
 function pageStart(title: string): string {
   const translate = callbackTranslate()
   const rawLang = translate('auth.callback.htmlLang', 'en')
@@ -30,7 +34,7 @@ function pageStart(title: string): string {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <title>${escapeHtml(title)}</title>
+    <title>${escapeHtml(callbackWords(title))}</title>
     <style>
       :root {
         --background: #fff;
@@ -110,8 +114,8 @@ function pageMain(
       : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${mark === 'success' ? CHECK_MARK : CROSS_MARK}</svg>`
   return `    <main${className ? ` class="${className}"` : ''}>
       <div class="mark ${mark}" aria-hidden="true">${icon}</div>
-      <h1>${escapeHtml(heading)}</h1>
-${line === null ? '' : `      <p>${escapeHtml(line)}</p>\n`}    </main>
+      <h1>${escapeHtml(callbackWords(heading))}</h1>
+${line === null ? '' : `      <p>${escapeHtml(callbackWords(line))}</p>\n`}    </main>
 `
 }
 

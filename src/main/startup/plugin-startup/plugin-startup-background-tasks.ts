@@ -11,6 +11,7 @@ export function createOfficialMarketplaceSeedRequester(input: {
 }): () => void {
   const { core, store, ensureMarketplaceServices } = input
   return (): void => {
+    if (process.env.LUMA_MODE) return
     if (
       !isPluginSystemEffectivelyEnabled(store.getSettings()) ||
       core.ensurePluginMarketplaceServices !== ensureMarketplaceServices
@@ -206,3 +207,4 @@ export function createPluginEffectiveEnablementSync(input: {
     }
   }
 }
+

@@ -27,6 +27,7 @@ import {
   withCallerHome
 } from './runs-in-caller-chat'
 import { firedWaits, triggerOmissions } from './automation-trigger-omissions'
+import { lumaTimerDefaults, noteTimerChanged, refuseRunNow } from '../../../../luma/luma-timers'
 import { getAppEnvironment } from '../../../../../shared/app-lifecycle/app-environment'
 import {
   assertWslMoveAutomationRunsHere,
@@ -118,9 +119,10 @@ export const AUTOMATION_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: AutomationCreate,
-    handler: async ({ callerSessionId, runsInDefault, waitInCallerChat, ...params }, context) => {
+    handler: async ({ callerSessionId, runsInDefault, waitInCallerChat, ...given }, context) => {
       refuseFromLookAround(callerSessionId, context)
       const caller = chatOfCaller(callerSessionId, context)
+      const params = lumaTimerDefaults(given, { runsIn: !runsInDefault })
       const inChat =
         params.bot &&
         (runsInDefault ||
@@ -166,6 +168,9 @@ export const AUTOMATION_METHODS = [
         unchangedSince: current
       })
       recordAutomationSavedCard(caller, 'updated', automation)
+      if (process.env.LUMA_ROOT) {
+        await noteTimerChanged(params.id, params.updates)
+      }
       return {
         automation: automationForClient(automation, context),
         ...(await triggerOmissions(context, [automation]))
@@ -191,6 +196,7 @@ export const AUTOMATION_METHODS = [
     params: AutomationRunNow,
     handler: async (params, context) => {
       const caller = chatOfCaller(params.callerSessionId, context)
+      refuseRunNow(context.runtime, params.id)
       assertWslMoveAutomationRunsHere(context.runtime.showAutomation(params.id), userDataPath)
       return {
         run: await context.runtime.runAutomationNow(

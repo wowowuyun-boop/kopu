@@ -4,6 +4,7 @@ import type { PublishAutomationsChanged } from '../../shared/remote-runtime/sess
 import type * as Launch from './launch/automation-launch'
 import type { AutomationRunTerminalObserver } from './observation/run-completion-watcher'
 import type { RunTerminalRetention } from './terminal-retention/run-terminal-retention'
+import type { LumaTimers } from '../luma/luma-timers'
 import type { AutomationService } from './automation-service'
 
 export type AutomationServiceOptions = {
@@ -21,5 +22,7 @@ export type AutomationServiceOptions = {
   terminalObserver?: AutomationRunTerminalObserver
   isHostQuitting?: () => boolean
   onAutomationsChanged?: PublishAutomationsChanged
+  /** Lumako's own rules for timed work: one at a time, told when missed, stopped after failing over and over. */
+  luma?: LumaTimers
   runTerminalRetention?: (service: AutomationService) => RunTerminalRetention
 }

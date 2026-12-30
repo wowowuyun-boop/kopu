@@ -4,7 +4,7 @@ import './diagnostics/react-commits/react-commit-cascade-observer'
 import './assets/renderer.css'
 
 import { StrictMode } from 'react'
-import App from './App'
+import App from './luma/LumaApp'
 import { RecoverableRenderErrorBoundary } from './components/error-boundaries/RecoverableRenderErrorBoundary'
 import { installRendererCrashDiagnostics } from './diagnostics/crash-reporting/crash-diagnostics'
 import { recordRendererCrashBreadcrumb } from './diagnostics/crash-reporting/crash-breadcrumb-recorder'
@@ -29,6 +29,7 @@ import { handleGuestWindowCloseMessage } from './components/browser-pane/host-gu
 import { installOsFileDropCancellationGuard } from './lib/files/drop/os-file-drop-cancellation-guard'
 import { installBodyOverlayAttributes } from './lib/overlay-interaction/body-overlay-attributes'
 import { applyWindowMaterialToDocument } from './app-shell/appearance/window-material-runtime'
+import { DARK_READY } from './luma/state/dark-ready'
 import {
   trackPageFocusLossForTerminalIme,
   trackWindowMoveTerminalFocusRelease
@@ -52,7 +53,7 @@ trackWindowMoveTerminalFocusRelease()
 
 applyWindowMaterialToDocument()
 const cachedPluginTheme = readCachedPluginAppTheme()
-applyDocumentTheme(cachedPluginTheme?.base ?? 'system', { disableTransitions: false })
+applyDocumentTheme(DARK_READY ? (cachedPluginTheme?.base ?? 'system') : 'light', { disableTransitions: false })
 if (cachedPluginTheme) {
   applyCachedPluginAppTheme(cachedPluginTheme)
 }

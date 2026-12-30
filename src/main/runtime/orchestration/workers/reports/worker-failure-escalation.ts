@@ -1,3 +1,4 @@
+import { lumaTakesTrouble } from '../../../../luma/luma-job-watch'
 import { buildOrchestrationTaskDisplayMetadata } from '../../../../../shared/orchestration/orchestration-task-display'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import type { DispatchContextRow, MessageRow } from '../../db/orchestration-records'
@@ -41,6 +42,7 @@ export function escalateWorkerFailure(
     if (!to) {
       return null
     }
+    const taken = lumaTakesTrouble(dispatch.id, escalation.payload)
     const task = db.getTask?.(dispatch.task_id, dispatch.run_id)
     // Prefer explicit titles; bound derived titles to one line so raw specs cannot break escalation banners.
     const title =
@@ -66,9 +68,11 @@ export function escalateWorkerFailure(
       runId: dispatch.run_id,
       // A peer Run's queue then carries the Dispatch home with it, as it does a worker's own mail.
       senderDispatchId: dispatch.id,
-      ...(escalation.handled ? { handled: true as const } : {})
+      ...(escalation.handled || taken ? { handled: true as const } : {})
     })
-    notify(message.to_handle, message.type)
+    if (!taken) {
+      notify(message.to_handle, message.type)
+    }
     return message
   } catch (error) {
     console.warn('[orchestration] failed to escalate worker failure', {

@@ -10,6 +10,7 @@ import {
   type NativeChatOrcaStopCut
 } from '../../../shared/native-chat/transcript/continuation/native-chat-orca-stop-cut'
 import { agentJournalSubmissionReturnedToCard } from '../../../shared/agent-session/requests/agent-session-queued-submission'
+import { endedSoon } from '../../../shared/luma/limit-facts'
 import type { JournalSqlStatusContext } from './journal-sql-status-context'
 import type { AgentSessionUsageLimit } from '../../../shared/agent-session/failures/agent-session-usage-limit'
 import type { JournalStatusItem } from './journal-status-items'
@@ -150,6 +151,7 @@ function usageLimitCutForTurn(
       ...(fence === undefined ? {} : { fence }),
       ...(launchAccount ? { launchAccount } : {}),
       ...limit,
+      ...(chainResult.timed && endedSoon(latest.lifecycle) ? { soon: true as const } : {}),
       turnEndedAt: latest.lifecycle.completedAt ?? latest.item.recoveredAt
     }
   }
@@ -198,7 +200,8 @@ export function readUsageLimitChain(
     previous: JournalStatusItem,
     limit: AgentSessionUsageLimit
   ) => boolean
-): { bounded: boolean; chain: number } {
+): { bounded: boolean; chain: number; timed?: boolean } {
+  let timed = false
   let current = state.displayed(turnItemId)
   let currentPosition = initialPosition
   let chain = 0
@@ -282,12 +285,13 @@ export function readUsageLimitChain(
     if (acceptPredecessor && !acceptPredecessor(current.itemId, previous, limit)) {
       break
     }
+    timed ||= chain === 0 && limit.resetsAt !== undefined
     chain++
     current = previous.item
     currentPosition = previous.position
     inputBound = ordinal
   }
-  return { bounded: false, chain }
+  return { bounded: false, chain, timed }
 }
 
 export function readJournalSqlOrcaStopCut(

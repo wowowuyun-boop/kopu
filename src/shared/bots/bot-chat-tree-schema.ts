@@ -102,6 +102,7 @@ const chatSchema = lazyZodSchema(() =>
       })
     ),
     preview: salvagedOptional('preview', z.string()),
+    onlyTable: salvagedOptional('onlyTable', z.literal(true)),
     person: salvagedOptional('person', z.looseObject({ accountId: z.string(), name: z.string() })),
     workPeople: salvagedOptional('workPeople', z.array(whoseSchema())),
     running: salvagingArray(workerSchema),

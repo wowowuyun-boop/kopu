@@ -18,6 +18,7 @@ import {
   isLegacyBotTemplateId
 } from './bot-templates'
 import { HANDED_WORKSPACES_MAX, HandedWorkspaceSchema } from './bot-made-for-workspaces'
+import { ALWAYS_NEVER, OLD_ALWAYS_NEVER } from '../luma/bot-duty'
 import { RuntimeHostDescriptorSchema } from '../remote-runtime/host-status/runtime-host-descriptor'
 import { escapeRegex } from '../text/regex-escaping'
 
@@ -183,10 +184,10 @@ export function proposalIdentity({
     .join(' ')
 }
 
-const READ_ONLY_START =
-  '- Change anything (comments, labels, pull requests, posts anywhere but here) until my owner says I can. I start by reading and reporting only.'
+const NEVER_LINE = `- ${ALWAYS_NEVER}。`
+const OLD_NEVER_LINE = `- ${OLD_ALWAYS_NEVER}。`
 
-/** SOUL.md for a bot made from a proposal: the purpose first, then how it works; it starts read-only. */
+/** SOUL.md for a bot made from a proposal: the purpose first, then how it works. */
 export function proposalSoul(name: string, seed: BotProposalSeed): string {
   const template = botTemplate(seed.templateId)
   const how = [
@@ -202,13 +203,13 @@ export function proposalSoul(name: string, seed: BotProposalSeed): string {
     `# ${name}`,
     oneLine(seed.purpose),
     ...(how.length ? [`## How I work\n\n${how.join('\n')}`] : []),
-    `## Never\n\n${READ_ONLY_START}`
+    `## Never\n\n${NEVER_LINE}`
   ].join('\n\n')}\n`
 }
 
 const NL = '\\r?\\n'
 const PROPOSAL_SOUL = new RegExp(
-  `^# .+${NL}${NL}.+${NL}${NL}(?:## How I work${NL}${NL}(?:- (?:Watches|Does|Reports|Automations to set up once my owner agrees): .+${NL}|- Started from the .+ template\\.${NL})+${NL})?## Never${NL}${NL}${escapeRegex(READ_ONLY_START)}$`
+  `^# .+${NL}${NL}.+${NL}${NL}(?:## How I work${NL}${NL}(?:- (?:Watches|Does|Reports|Automations to set up once my owner agrees): .+${NL}|- Started from the .+ template\\.${NL})+${NL})?## Never${NL}${NL}(?:${escapeRegex(NEVER_LINE)}|${escapeRegex(OLD_NEVER_LINE)})$`
 )
 
 /** SOUL.md still in the shape proposalSoul wrote: no section or line added, moved or dropped since. */

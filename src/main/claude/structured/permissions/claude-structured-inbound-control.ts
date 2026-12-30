@@ -121,7 +121,13 @@ export function buildClaudePermissionCallbacks(deps: ClaudePermissionCallbackDep
       })
     }
     // Full access approves Claude's own asks too (ask rules, ask-answering hooks, built-in safety checks).
-    if (fullAccess && toolName && !needsUserAnswer(toolName, options)) {
+    if (
+      !process.env.LUMA_ROOT &&
+      process.env.LUMA_MODE !== 'public' &&
+      fullAccess &&
+      toolName &&
+      !needsUserAnswer(toolName, options)
+    ) {
       return Promise.resolve({ behavior: 'allow', updatedInput: input, ...echoed })
     }
     return awaitClaudePromptAnswer<PermissionResult>(deps, options.signal, (settle) => {

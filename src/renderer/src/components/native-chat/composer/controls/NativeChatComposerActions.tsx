@@ -1,5 +1,5 @@
 import { NativeChatComposerDraftNotSavedIcon } from '../../drafts/NativeChatComposerDraftNotSavedIcon'
-import { NativeChatRoomContext } from '../../native-chat-room-context'
+import { NativeChatComposerModelContext, NativeChatRoomContext } from '../../native-chat-room-context'
 import { memo, useContext } from 'react'
 import { ArrowUp, CircleStop, CornerDownRight, ListEnd, Loader2, Save, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -118,6 +118,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
     editSession && sendDisabled && saveReasonId ? editSession.saveBlockedReason : undefined
   const room = useContext(NativeChatRoomContext)
   const roomReplies = room?.replies
+  const ownModel = useContext(NativeChatComposerModelContext)
   const mode = useNativeChatPlanMode({
     surface: sessionOptionsSurface,
     snapshot: sessionOptionsSnapshot,
@@ -282,7 +283,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   const right: NativeChatComposerControl[] = [
     {
       id: 'model',
-      content: (
+      content: ownModel ?? (
         <NativeChatSessionOptionPickers
           surface={sessionOptionsSurface}
           snapshot={sessionOptionsSnapshot}

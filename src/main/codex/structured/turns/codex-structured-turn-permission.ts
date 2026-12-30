@@ -12,6 +12,7 @@ import type { CodexSession } from '../session-lifecycle/codex-structured-session
 import { readCodexAutoSandbox } from '../launch/codex-structured-auto-sandbox'
 import { codexStructuredPermissionPolicy } from '../../../../shared/agent-launch/permissions/codex-permission-policy'
 import type { CodexSandboxPolicy } from '../launch/codex-structured-sandbox-policy'
+import { lumaCodexPolicy } from '../../../luma/luma-codex-guard'
 
 type PermissionHost = Pick<CodexSession, 'readOnly'> & {
   connection: Pick<CodexSession['connection'], 'request'>
@@ -60,7 +61,7 @@ export function codexTurnPermission(
     return {}
   }
   const state = session.permissions
-  const { sandbox, ...approval } = codexStructuredPermissionPolicy(mode)
+  const { sandbox, ...approval } = lumaCodexPolicy(codexStructuredPermissionPolicy(mode))
   const sandboxPolicy: CodexSandboxPolicy | undefined =
     sandbox === 'read-only'
       ? { type: 'readOnly' }

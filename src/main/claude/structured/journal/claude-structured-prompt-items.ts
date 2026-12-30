@@ -48,7 +48,13 @@ export function claudePromptIdentity(input: {
 
 export function claudeApprovalItem(prompt: ClaudePendingPrompt): AgentJournalApprovalItem {
   const planSubject = isPlanApprovalSubject(prompt.subject) ? prompt.subject : null
-  const detail = truncateToolDetail(planSubject?.text ?? formatToolInput(prompt.input))
+  const kopu = Boolean(process.env.LUMA_ROOT || process.env.LUMA_MODE === 'public')
+  const detail = truncateToolDetail(
+    planSubject?.text ??
+      (kopu && prompt.decisionReason && prompt.description
+        ? prompt.description
+        : formatToolInput(prompt.input))
+  )
   return boundJournalPromptBody({
     kind: 'approval',
     title: prompt.title ?? (planSubject ? 'Review proposed plan' : `Allow ${prompt.toolName}?`),
@@ -59,13 +65,15 @@ export function claudeApprovalItem(prompt: ClaudePendingPrompt): AgentJournalApp
     ...(prompt.blockedPath ? { blockedPath: prompt.blockedPath } : {}),
     ...(prompt.matchedAskRule ? { matchedAskRule: prompt.matchedAskRule } : {}),
     ...(prompt.subject ? { subject: prompt.subject } : {}),
-    ...(prompt.personOnly ? { personOnly: true } : {}),
+    ...(kopu || prompt.personOnly ? { personOnly: true } : {}),
     // Claude's deny carries a message, so the person's words reach the asking agent as its reason.
     declineFeedback: true,
     detail: detail || null,
-    options: (planSubject ? PLAN_APPROVAL_OPTIONS : APPROVAL_OPTIONS).map((option) => ({
-      ...option
-    })),
+    options: (planSubject ? PLAN_APPROVAL_OPTIONS : APPROVAL_OPTIONS)
+      .filter((option) => !kopu || option.intent !== 'allow_always')
+      .map((option) => ({
+        ...option
+      })),
     resolution: { ...PENDING }
   })
 }

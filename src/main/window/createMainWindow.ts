@@ -1,3 +1,8 @@
+import { firstRunBounds, keepLumaSize, lumaStartBounds } from '../luma/luma-window-bounds'
+import { installLumaOpening } from '../luma/opening/opening'
+import { firstRun } from '../luma/opening/opening-first'
+import { installConnectedApps } from '../luma/luma-connected-apps'
+import { installGitHubConnector } from '../luma/luma-github'
 import { app, BrowserWindow, nativeTheme, powerMonitor, screen } from 'electron'
 import { release } from 'node:os'
 import { pathToFileURL } from 'node:url'
@@ -13,7 +18,11 @@ import { usesNativeTitleBarOverlay } from './presentation/window-title-bar-overl
 import { markSystemSessionEnding } from '../crash-reporting/process-exits/expected-teardown-state'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { recordDurableCrashBreadcrumb } from '../crash-reporting/breadcrumbs/durable-crash-breadcrumb'
-import { hasFullTrustWindow, registerAppWindow } from './app-window-registry'
+import {
+  hasFullTrustWindow,
+  isFullTrustWindowSender,
+  registerAppWindow
+} from './app-window-registry'
 import { appWindowList } from './window-list/app-window-list-coordinator'
 import { flushUnsavedCloudSessions } from '../orca-profiles/cloud-session/profile-cloud-session-owner'
 import type { NativeSettingsProjection } from '../core-desktop/native-settings-projection'
@@ -95,7 +104,17 @@ export function createMainWindow(
       rawSavedBounds
     )
   }
-  const savedMaximized = nativeSettings?.getUI().windowMaximized ?? false
+  const luma = process.env.LUMA_ROOT
+    ? firstRun() !== 'no'
+      ? { bounds: firstRunBounds(screen.getPrimaryDisplay().workArea), maximized: false }
+      : lumaStartBounds(
+          savedBounds,
+          nativeSettings?.getUI().windowMaximized ?? false,
+          (savedBounds ? screen.getDisplayMatching(savedBounds) : screen.getPrimaryDisplay())
+            .workArea
+        )
+    : null
+  const savedMaximized = luma?.maximized ?? nativeSettings?.getUI().windowMaximized ?? false
   const savedFullScreen = nativeSettings?.getUI().windowFullScreen ?? false
   // Fill the primary work area on first launch; later launches honor saved bounds.
   const defaultBounds = (() => {
@@ -133,6 +152,7 @@ export function createMainWindow(
     width: savedBounds?.width ?? defaultBounds.width,
     height: savedBounds?.height ?? defaultBounds.height,
     ...(savedBounds ? { x: savedBounds.x, y: savedBounds.y } : {}),
+    ...luma?.bounds,
     minWidth: MIN_WIDTH,
     minHeight: MIN_HEIGHT,
     title: opts?.title ?? 'Orca',
@@ -141,8 +161,9 @@ export function createMainWindow(
     autoHideMenuBar: true,
     ...fullWindowChromeOptions(
       windowMaterial,
-      nativeTheme.shouldUseDarkColors ? '#0a0a0a' : '#ffffff',
-      nativeTheme.shouldUseDarkColors,
+      // Luma has no dark look yet, so its window never starts dark.
+      nativeTheme.shouldUseDarkColors && !luma ? '#0a0a0a' : '#ffffff',
+      nativeTheme.shouldUseDarkColors && !luma,
       linuxTilingWindowMode
     ),
     icon: getAppIconPath(settings?.appIcon),
@@ -161,6 +182,12 @@ export function createMainWindow(
       )
     }
   })
+  if (luma) {
+    keepLumaSize(mainWindow, luma.bounds)
+    installLumaOpening(mainWindow)
+    installConnectedApps(isFullTrustWindowSender)
+    installGitHubConnector(isFullTrustWindowSender)
+  }
   rememberWindowMaterial(mainWindow, windowMaterial)
   if (hasNativeTitleBarOverlay) {
     installTitleBarOverlaySync(mainWindow)

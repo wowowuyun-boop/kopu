@@ -267,7 +267,10 @@ export function beginDesktopCoreShutdown(
     removalQuiescence,
     providerRelayDetachesSettled(structuredAgentSessionShutdown)
   ]).then(() =>
-    native.isDevParentShutdown() ? daemon.shutdownDaemon() : daemon.disconnectDaemon()
+    // Lumako is only quit with nothing under way, or on the owner's word: then nothing stays behind.
+    native.isDevParentShutdown() || (process.env.LUMA_ROOT && trigger === 'quit')
+      ? daemon.shutdownDaemon()
+      : daemon.disconnectDaemon()
   )
   return [
     { name: 'worktree-removals', promise: removalShutdown },

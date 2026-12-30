@@ -7,6 +7,7 @@ import { readAgentSessionFailureFact } from '../../../agent-session/failures/age
 import type { AgentJournalRenderItem } from '../../../agent-session/journal/agent-session-journal-types'
 import type { AgentJournalCardSubmission } from '../../../agent-session/requests/agent-session-queued-submission'
 import type { AgentSessionUsageLimit } from '../../../agent-session/failures/agent-session-usage-limit'
+import { OUT_OF_MONEY } from '../../../luma/limit-facts'
 import type { UsageLimitContinueIdentity } from '../../../agent-session/lifecycle/stopping/agent-session-usage-limit-continue'
 import { findInNativeChatTurn, latestNativeChatTurnSinceRequest } from './native-chat-orca-stop-cut'
 
@@ -23,7 +24,13 @@ export function nativeChatUsageLimitOfRow(
     return null
   }
   const fact = readAgentSessionFailureFact(item.body.failure)
-  return fact?.kind === 'usageLimitReached' ? (fact.usageLimit ?? {}) : null
+  if (fact?.kind !== 'usageLimitReached') {
+    return null
+  }
+  const limit = fact.usageLimit ?? {}
+  return limit.resetsAt === undefined && !limit.window && OUT_OF_MONEY.test(fact.detail?.text ?? '')
+    ? { ...limit, window: 'credits' }
+    : limit
 }
 
 export type NativeChatUsageLimitCut = AgentSessionUsageLimit & {

@@ -221,6 +221,7 @@ export class AutomationService {
       return run
     }
     this.completionWatcher?.forget(run.id)
+    void this.opts.luma?.ended(run)
     // Duplicate completion effects must not recalculate usage with a later attribution window.
     if (run.usage) {
       return run
@@ -283,7 +284,8 @@ export class AutomationService {
         this.requestDispatch(automation, run, target, generation),
       launch: (automation, run, target, afterCreate) =>
         this.launchInLane(automation, run, target, generation, afterCreate),
-      once: this.once
+      once: this.once,
+      luma: this.opts.luma
     }
   }
 

@@ -25,17 +25,21 @@ const inventory = prefixRpcMethodGroup(
 export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
   inventory,
   prefixRpcMethodGroup(
-    ['bots.', 'botShare.', 'sharedBots.', 'mcpServers.', 'webhooks.'],
+    ['bots.', 'botShare.', 'sharedBots.', 'mcpServers.', 'webhooks.', 'luma.'],
     async () => {
       // Bot writes may create the orchestration DB synchronously; connector hosts install with bot subsystems.
-      const [{ BOT_RPC_METHODS }] = await Promise.all([
+      const [{ BOT_RPC_METHODS }, { withoutAgentMakers }] = await Promise.all([
         import('./bot-rpc-methods'),
+        import('./luma-book'),
         loadBotSubsystems(),
         loadOrchestrationDbClass()
       ])
-      return BOT_RPC_METHODS.filter((method) => !inventory.matches(method.name))
+      return withoutAgentMakers(BOT_RPC_METHODS).filter((method) => !inventory.matches(method.name))
     },
-    { exactNames: ['worktree.releaseBotHome'] }
+    {
+      exactNames: ['worktree.releaseBotHome'],
+      streamingNames: ['luma.jobs.subscribe', 'luma.status.subscribe', 'luma.faces.subscribe', 'luma.exchanges.subscribe', 'luma.cards.subscribe', 'luma.pages.subscribe', 'luma.limits.subscribe']
+    }
   ),
   prefixRpcMethodGroup(['connector.'], async () => {
     const [{ CONNECTOR_METHODS }, { CONNECTOR_SLACK_MIRROR_METHODS }] = await Promise.all([

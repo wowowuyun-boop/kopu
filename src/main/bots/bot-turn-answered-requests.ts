@@ -1,4 +1,5 @@
 import type { AgentJournalItemBody } from '../../shared/agent-session/journal/agent-session-journal-types'
+import { LUMA_CONTINUE_MESSAGE } from '../../shared/luma/limit-waits'
 import { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE } from '../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
 import type { JournalSqlReads } from '../native-chat/agent-session-journal/journal-sql-reads'
 import { botRequestIdsOf } from './bot-turn-window'
@@ -68,4 +69,4 @@ const isUsageLimitContinueOpener = (body: AgentJournalItemBody): boolean =>
   body.role === 'user' &&
   body.blocks.length === 1 &&
   body.blocks[0].type === 'text' &&
-  body.blocks[0].text === NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE
+  [NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE, LUMA_CONTINUE_MESSAGE].includes(body.blocks[0].text)

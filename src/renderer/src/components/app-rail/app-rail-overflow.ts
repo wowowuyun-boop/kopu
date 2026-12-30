@@ -1,9 +1,11 @@
-/** One rail button (28px) plus its 14px gap; two groups with 28px between them use exactly one slot per button. */
-export const APP_RAIL_SLOT_PX = 42
+/** One rail button (44px) plus its 8px gap. */
+export const APP_RAIL_SLOT_PX = 52
+/** The tasks button always stays on the rail, outside the foldable destinations. */
+const FIXED_TASK_SLOTS = 1
 
 /** Whole slots that fit in the toolbar's content height (padding already excluded). */
 export function appRailSlotCapacity(contentHeightPx: number): number {
-  return Math.max(0, Math.floor(contentHeightPx / APP_RAIL_SLOT_PX))
+  return Math.max(0, Math.floor(contentHeightPx / APP_RAIL_SLOT_PX) - FIXED_TASK_SLOTS)
 }
 
 export type AppRailPartition = {

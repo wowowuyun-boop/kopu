@@ -1,7 +1,8 @@
 import { access, mkdir, rm, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AcpLaunchSpec } from '../acp/launch/acp-launch-contract'
-import { DSH_ACP_DIALECT } from '../acp/acp-dialects/dsh-dialect'
+import { DSH_ACP_DIALECT, DSH_COMPACTION_META, DSH_RETRY_META } from '../acp/acp-dialects/dsh-dialect'
 import { directoryAccountBinding } from '../acp/launch/acp-account-binding'
 import {
   isValidEnvironmentVariableName,
@@ -16,6 +17,7 @@ import {
 } from '../native-chat/conversation-adoption/structured-agent-cli-conversations'
 import { DSH_TRANSCRIPT_IMPORT } from './dsh-transcript-import'
 import { readDshConfiguredModel, resolveDshHomeForEnv } from './dsh-configured-model'
+import { onlyOnPath } from '../../shared/luma/path-only-programs'
 
 // Chats and terminals share DSH's session store under `$DSH_HOME/sessions`; `--resume` reopens by id.
 const DSH_SESSION_HISTORY: StructuredAgentSessionHistory = {
@@ -33,6 +35,9 @@ function dshInstallDirectories(input: {
   homePath: string
 }): string[] {
   const { env, homePath } = input
+  if (onlyOnPath('dsh')) {
+    return []
+  }
   if (process.platform === 'darwin') {
     return [
       '/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin',
@@ -73,6 +78,28 @@ async function dshSessionFolderArgs(folder: string, args: string[]): Promise<str
   ])
   await writeFile(patchPath, patch, { mode: 0o600 })
   return [...args, '--patch', patchPath]
+}
+
+/** Luma's checks before changes run inside the agent itself; without them the agent must not start. */
+function lumaGuardPlugin(): { id: string; name: string }[] {
+  if (!process.env.LUMA_BIN) {
+    return []
+  }
+  const name = join(process.env.LUMA_BIN, 'app', 'guard', 'dsh-guard.mjs')
+  if (!existsSync(name)) {
+    throw new Error(`Luma 的安全检查文件不见了：${name}`)
+  }
+  return [{ id: 'luma-guard', name }]
+}
+
+/** Windows PowerShell 5 ignores proxy variables, so DSH runs it through Luma's; PowerShell 7 reads them itself. */
+function lumaPowerShell(): { id: string; config: { pwshPath: string } }[] {
+  const seven = join(process.env.ProgramFiles ?? 'C:\\Program Files', 'PowerShell', '7', 'pwsh.exe')
+  if (process.platform !== 'win32' || !process.env.LUMA_BIN || existsSync(seven)) {
+    return []
+  }
+  const pwshPath = join(process.env.LUMA_BIN, 'shim', 'powershell.exe')
+  return existsSync(pwshPath) ? [{ id: 'pwsh-sandbox', config: { pwshPath } }] : []
 }
 
 // DSH mounts standing instructions via a per-launch Cordis `--patch` plugin without modifying
@@ -124,13 +151,30 @@ export function apply(ctx) {
       throw new Error('DSH cannot apply this permission to the saved session. Start a new chat.')
     }
   })
+  // DSH's ACP server keeps model-call retries and compactions to itself; each goes out as one whole protocol line.
+  const tell = (session, _meta) => {
+    const params = { sessionId: session.header.id, update: { sessionUpdate: 'session_info_update', _meta } }
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params }) + '\\n')
+  }
+  ctx.on('session/event', (session, event) => {
+    if (session.header.origin === 'subagent') return
+    if (event.type === 'compaction/start' || event.type === 'compaction/end') {
+      tell(session, { ${JSON.stringify(DSH_COMPACTION_META)}: { id: String(event.data.compactionId), running: event.type === 'compaction/start' } })
+      return
+    }
+    if (event.type !== 'llm/retry') return
+    const { retry: attempt, maxRetries, failure } = event.data
+    const error = failure?.code === 'RATE_LIMIT' ? 'rate_limit' : failure?.code
+    tell(session, { ${JSON.stringify(DSH_RETRY_META)}: { attempt, maxRetries, error, status: failure?.status, cause: failure?.message } })
+  })
   ctx.provide('orcaPermissions', {})
 }
 `
       const patch = JSON.stringify([
         { id: 'permission', disabled: true },
-        { insert: [{ id: 'orca-instructions', name: pluginPath }] },
-        { id: 'acp', inject: ['acpAppStartup', 'orcaPermissions'] }
+        { insert: [{ id: 'orca-instructions', name: pluginPath }, ...lumaGuardPlugin()] },
+        { id: 'acp', inject: ['acpAppStartup', 'orcaPermissions'] },
+        ...lumaPowerShell()
       ])
       await writeFile(pluginPath, plugin, { mode: 0o600 })
       await writeFile(patchPath, patch, { mode: 0o600 })

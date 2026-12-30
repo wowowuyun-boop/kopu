@@ -32,7 +32,16 @@ function shouldInitializePluginsAtStartup(store: Store): boolean {
  * Defers loading the plugin runtime (~425 KB) until plugins are enabled, configured, required by
  * team policy, or requested over IPC/RPC.
  */
-export async function setupMainProcessPlugins(core: DesktopCore, store: Store): Promise<void> {
+export type SetupMainProcessPluginsOptions = {
+  /** Schedule startup plugin initialization after first paint while keeping on-demand RPC/IPC init active. */
+  deferStartup?: (task: () => void) => void
+}
+
+export async function setupMainProcessPlugins(
+  core: DesktopCore,
+  store: Store,
+  options?: SetupMainProcessPluginsOptions
+): Promise<void> {
   let disposed = false
   let inFlight: Promise<PluginService | null> | null = null
   let unsubscribeSettings: (() => void) | null = null
@@ -264,6 +273,16 @@ export async function setupMainProcessPlugins(core: DesktopCore, store: Store): 
   }
 
   if (shouldInitializePluginsAtStartup(store)) {
+    if (options?.deferStartup) {
+      options.deferStartup(() => {
+        if (!disposed) {
+          void ensureInitialized().catch((error: unknown) =>
+            console.warn('[plugins] deferred startup initialization failed:', error)
+          )
+        }
+      })
+      return
+    }
     await ensureInitialized()
     return
   }

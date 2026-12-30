@@ -1,3 +1,4 @@
+import { LUMA_GROUP_GUIDE } from '../specs/luma-guide'
 import { withInvokedCliCommand } from '../orchestration/recovery/runtime-compatibility'
 import type { CommandSpec } from './command-spec'
 import {
@@ -84,6 +85,9 @@ export function formatGroupHelp(specs: CommandSpec[], groupPath: string[]): stri
     lines.push(`  ${spec.path.slice(groupPath.length).join(' ').padEnd(18)} ${spec.summary}`)
   }
   lines.push('', `Run \`orca ${group} <command> --help\` for command-specific usage.`)
+  if (group === 'luma') {
+    lines.push('', LUMA_GROUP_GUIDE)
+  }
   return lines.join('\n')
 }
 

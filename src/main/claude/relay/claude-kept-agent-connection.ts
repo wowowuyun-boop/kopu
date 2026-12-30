@@ -112,6 +112,13 @@ export function claudeChatConnectionOpener(
   launch: ClaudeStreamJsonLaunch,
   handlers: ClaudeStreamJsonConnectionHandlers
 ) => Promise<ClaudeStreamJsonConnection> {
+  if (process.env.LUMA_ROOT || process.env.LUMA_MODE === 'public') {
+    return async (launch, handlers) =>
+      (open ?? (await import('../claude-stream-json-connection')).openClaudeStreamJsonConnection)(
+        launch,
+        handlers
+      )
+  }
   const ephemeral = options?.persistSession === false
   if (appBoundGrants) {
     traceRelayFallback('its tools are bound to this app')

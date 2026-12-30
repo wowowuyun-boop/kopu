@@ -1,3 +1,4 @@
+import { claudeGuard, guardedClaudeOptions } from '../../../luma/luma-claude-guard'
 import type { ClaudeLateDispatchOutcome } from '../claude-structured-dispatch-state'
 import type { AgentSessionAcquisition } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { claudeChatConnectionOpener } from '../../relay/claude-kept-agent-connection'
@@ -171,6 +172,25 @@ export async function acquireClaudeSession(
     const permissions = claudeLaunchPermissions({ sessionId, prompts, emit }, launch, () =>
       liveSession ? claudeBypassRefused(liveSession) : false
     )
+    if (process.env.LUMA_ROOT || process.env.LUMA_MODE === 'public') {
+      const ask = permissions.handlers.canUseTool
+      if (!ask) throw new Error('Claude approval unavailable')
+      const guard = claudeGuard(sessionId, ask)
+      const readOnly = launch.readOnly ? launch.options.hooks?.PreToolUse?.[0]?.hooks[0] : null
+      if (launch.readOnly && !readOnly) throw new Error('Claude read-only check unavailable')
+      launch.options = guardedClaudeOptions(launch.options, async (...args) => {
+        if (readOnly) {
+          const result = await readOnly(...args)
+          if (
+            !('hookSpecificOutput' in result) ||
+            result.hookSpecificOutput?.hookEventName !== 'PreToolUse' ||
+            result.hookSpecificOutput.permissionDecision !== 'allow'
+          )
+            return result
+        }
+        return guard(...args)
+      })
+    }
     naming?.launch(launch)
     attempt.launch = launch
     observedLeafUuid = launch.resumeLeafUuid

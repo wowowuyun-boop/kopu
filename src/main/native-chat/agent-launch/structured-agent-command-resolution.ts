@@ -35,6 +35,7 @@ import {
   withoutWindowsDriveMountDirs
 } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
 import { managedAgentCommandFor } from '../../managed-agent-cli/managed-agent-cli-registry'
+import { testedUserProgramByCommand } from '../../luma/luma-user-programs'
 import { readWindowsDiscoveryPath } from '../../pty/environment/windows-app-path'
 
 export type StructuredAgentResolutionOperation = {
@@ -201,6 +202,10 @@ export function resolveStructuredAgentCommand(
   if (!hasExplicitTuiLaunchCommand(settings, agent)) {
     // WSL PATH may contain drive-mounted Windows shims after native entries.
     const command = stock.command ?? agent
+    const tested = !stock.resolve ? testedUserProgramByCommand(command) : null
+    if (tested) {
+      return { command: tested, prefixArgs: [] }
+    }
     const resolved = resolveGuestNativeProgram(command, options, stock.resolve)
     return finalizeStockCommand(agent, command, resolved, options)
   }
@@ -216,6 +221,10 @@ export async function resolveStructuredAgentCommandAsync(
 ): Promise<StructuredAgentCommand> {
   if (!hasExplicitTuiLaunchCommand(settings, agent)) {
     const command = stock.command ?? agent
+    const tested = testedUserProgramByCommand(command)
+    if (tested) {
+      return { command: tested, prefixArgs: [] }
+    }
     const resolved = await resolveGuestNativeProgramAsync(command, options)
     return finalizeStockCommand(agent, command, resolved, options)
   }

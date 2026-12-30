@@ -127,6 +127,7 @@ export abstract class CliInstallLocation {
   }
 
   protected resolveInstallSpec(): InstallSpec | null {
+    if (process.env.LUMA_MODE) return null
     const commandPath = this.resolveCommandPath()
     if (!commandPath) {
       return null

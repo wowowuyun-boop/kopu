@@ -1,3 +1,6 @@
+import { startLumaBackground } from '../../luma/luma-background'
+import { WORKTREE_TRASH_SWEEP_FALLBACK_MS } from '../../core-desktop/desktop-core-deferred-maintenance'
+import { runAfterFirstWindowShown } from '../main-window/first-window-deferral'
 import { app, type BrowserWindow } from 'electron'
 import { findBundledWebClientRoot } from '../../../shared/web-client/bundled-web-client-root'
 import {
@@ -56,7 +59,7 @@ function installRuntimeRpc(
     throw new Error(`Invalid ORCA_E2E_RUNTIME_WS_PORT value: ${requestedE2EWsPort}`)
   }
   // STA-1511: separate dev port from packaged Orca so pairing/repro URLs do not fall back unpredictably.
-  const devWsPort = !app.isPackaged && !isE2E ? 6769 : undefined
+  const devWsPort = process.env.LUMA_MODE ? 0 : !app.isPackaged && !isE2E ? 6769 : undefined
   const pinnedBindHost = resolveServePinnedBindHost({
     orcadSidecar: isOrcadSidecarLaunch(),
     serveOptions
@@ -274,17 +277,36 @@ export async function initializeMainProcessRuntimeLaunch(
     const windowListReady = appWindowList.initialize(state.activeOrcaProfile.profileDirectory)
     void runtime.windowOwnership.beginRestore(windowListReady)
   }
+  // Register Luma runtime and standing server before the window can issue its first IPC; heavy disk sweeps wait for first paint.
+  startLumaBackground(runtime, () => state.store, {
+    ...(serveOptions === null
+      ? {
+          deferAfterWindow: (task) =>
+            runAfterFirstWindowShown(task, WORKTREE_TRASH_SWEEP_FALLBACK_MS)
+        }
+      : {})
+  })
   let desktopWindow: BrowserWindow | null = null
-  if (process.platform === 'win32' && app.isPackaged && !serveOptions) {
+  if (
+    process.platform === 'win32' &&
+    (app.isPackaged || Boolean(process.env.LUMA_ROOT)) &&
+    !serveOptions
+  ) {
     const { startWindowsDesktopBeforeShellPathReady } =
       await import('../shell-environment/windows-desktop-shell-path-startup')
     const desktopStartup = startWindowsDesktopBeforeShellPathReady({
       bindServices: bindTerminalRuntimeStartupServices,
       openWindow: (onLoadSettled) =>
-        options.openMainWindow({
-          revealOnDidFinishLoad: true,
-          // A failed load has nothing left to protect, so terminals should not wait out the fallback.
-          loadObserver: { onLoaded: onLoadSettled, onError: onLoadSettled }
+        Promise.resolve(
+          options.openMainWindow({
+            revealOnDidFinishLoad: true,
+            // A failed load has nothing left to protect, so terminals should not wait out the fallback.
+            loadObserver: { onLoaded: onLoadSettled, onError: onLoadSettled }
+          })
+        ).then((win) => {
+          // Release terminal startup as soon as first paint lands, even if lazy renderer chunks delay did-finish-load.
+          win.once('ready-to-show', onLoadSettled)
+          return win
         }),
       shellPathReady,
       startServices: startTerminalRuntimeStartupServices
@@ -309,3 +331,4 @@ export async function initializeMainProcessRuntimeLaunch(
   }
   await launchDesktopMode(runtimeRpc, shellPathReady, desktopWindow, options.openMainWindow)
 }
+

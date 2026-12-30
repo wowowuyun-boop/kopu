@@ -10,6 +10,7 @@ import { findCommandsOnLocalPath } from '../ipc/command-path/command-path-resolv
 import { buildLocalPreflightEnv } from '../ipc/preflight/preflight-local-env'
 import { withWindowsDiscoveryPath } from '../pty/environment/windows-app-path'
 import { readGuestWindowsDriveMounts } from '../wsl/filesystem/wsl-guest-windows-drive-path'
+import { testedUserProgramByCommand, userProgramsReady } from '../luma/luma-user-programs'
 import { hasPathSeparatorToken } from '../../shared/agent-launch/installation/managed-agent-command-token'
 
 export async function detectAgentCommandsOnHost(
@@ -28,6 +29,7 @@ export async function detectAgentCommandsOnHost(
   if (wslTarget) {
     return detectWslCommandsOnPath(wslTarget, commands)
   }
+  await userProgramsReady()
   // Passive scans reuse even expired snapshots, but a registry change invalidates the snapshot.
   const envOptions =
     options.useCachedPathOnly && hasCachedPersistedWindowsPath()
@@ -52,7 +54,12 @@ export async function detectAgentCommandsOnHost(
     { skipPathSearch: true, useCachedCodexAppDirs: options.useCachedPathOnly }
   )
   const foundCommands = new Set(
-    commands.filter((cmd) => onPathCommands.has(cmd) || installDirCommands.has(cmd))
+    commands.filter(
+      (cmd) =>
+        testedUserProgramByCommand(cmd) !== null ||
+        onPathCommands.has(cmd) ||
+        installDirCommands.has(cmd)
+    )
   )
   return foundCommands
 }

@@ -12,10 +12,26 @@ export function createMainCompileCacheEnableBanner(): string {
   return `;(() => {
   try {
     const { app } = require('electron')
-    if (!app || !app.isPackaged) return
+    if (!app) return
     const mod = require('node:module')
     if (typeof mod.enableCompileCache !== 'function') return
     const path = require('node:path')
+    if (!app.isPackaged) {
+      const lumaRoot = process.env.LUMA_ROOT
+      if (
+        !lumaRoot ||
+        process.env.NODE_COMPILE_CACHE ||
+        process.env[${JSON.stringify(GENERATE_COMPILE_CACHE_ENV)}] === '1'
+      ) return
+      const version = typeof app.getVersion === 'function' ? app.getVersion().trim() : ''
+      const tag =
+        version && !/[\\\\/]/.test(version) && version !== '.' && version !== '..' ? version : 'dev'
+      mod.enableCompileCache({
+        directory: path.join(lumaRoot, 'cache', ${JSON.stringify(MAIN_COMPILE_CACHE_DIRNAME)}, tag),
+        portable: true
+      })
+      return
+    }
     const dir = path.resolve(__dirname, '..', '..', '..', ${JSON.stringify(MAIN_COMPILE_CACHE_DIRNAME)})
     const generationFlag = process.env[${JSON.stringify(GENERATE_COMPILE_CACHE_ENV)}]
     const mac = process.platform === 'darwin'

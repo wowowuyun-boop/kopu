@@ -2,6 +2,7 @@ import type { CommandHandler } from './dispatch'
 import { AGENT_HANDLER_GROUPS } from '../agents/agent-handler-groups'
 import { AUTH_HANDLER_GROUP } from '../accounts/auth-handler-group'
 import { BOT_HANDLER_GROUPS } from '../bots/bot-handler-groups'
+import { LUMA_COMMAND_KEYS } from '../specs/luma'
 import { BROWSER_HANDLER_GROUPS } from '../browser/browser-handler-groups'
 import { JIRA_HANDLER_GROUP } from '../jira/jira-handler-group'
 import { LINEAR_HANDLER_GROUP } from '../linear/linear-handler-group'
@@ -223,6 +224,11 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
   },
   ...AGENT_HANDLER_GROUPS,
   ...BOT_HANDLER_GROUPS,
+  {
+    name: 'luma',
+    keys: LUMA_COMMAND_KEYS,
+    load: async () => (await import('../luma/luma.js')).LUMA_HANDLERS
+  },
   {
     name: 'profile-state',
     keys: ['profile state exports', 'profile state rollback'],

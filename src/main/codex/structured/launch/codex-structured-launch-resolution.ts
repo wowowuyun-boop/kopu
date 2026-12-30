@@ -51,6 +51,7 @@ import { codexStructuredPermissionPolicy } from '../../../../shared/agent-launch
 import { codexArgsMcpServerNames, codexStructuredLaunchArgs } from './codex-structured-launch-args'
 import { codexReadOnlyThreadConfig } from '../prompts/codex-read-only-thread-config'
 import { codexOrcaHooksOffArgs } from './codex-structured-orca-hooks-off'
+import { lumaCodexArgs, lumaCodexPolicy } from '../../../luma/luma-codex-guard'
 
 import {
   LEGACY_NATIVE_CHAT_VISUALS_DIR_ENV,
@@ -271,6 +272,7 @@ export function codexStructuredLaunchPart(
           resumeThreadId,
           head.mintedAtFence
         )))
+    const hooksOff = codexOrcaHooksOffArgs(codexHome)
     return {
       launch: {
         command,
@@ -280,16 +282,16 @@ export function codexStructuredLaunchPart(
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
         ...(tools.appBound ? { appBoundGrants: true as const } : {}),
         // Before the user's args: a later -c table replaces this one, so their hooks.state wins.
-        args: [...prefixArgs, ...codexOrcaHooksOffArgs(codexHome), ...args, 'app-server'],
+        args: [...prefixArgs, ...hooksOff, ...args, ...lumaCodexArgs(codexHome, hooksOff), 'app-server'],
         codexHome: accountHome.path,
         launchAccount,
         ...(checkNamed ? { checkNamed } : {}),
         resumeThreadId,
         ...(supersedeIfUnsaved ? { supersedeIfUnsaved } : {}),
         // Own settings leaves a new thread to config and a resumed thread to its saved policy.
-        ...(basis.permissionMode === 'own'
+        ...(basis.permissionMode === 'own' && !process.env.LUMA_ROOT
           ? {}
-          : { permissionPolicy: codexStructuredPermissionPolicy(basis.permissionMode ?? 'ask') }),
+          : { permissionPolicy: lumaCodexPolicy(codexStructuredPermissionPolicy(basis.permissionMode === 'own' ? 'ask' : (basis.permissionMode ?? 'ask'))) }),
         ...(model ? { model } : {}),
         ...(developerInstructions ? { developerInstructions } : {}),
         ...(visuals ? { visuals } : {}),

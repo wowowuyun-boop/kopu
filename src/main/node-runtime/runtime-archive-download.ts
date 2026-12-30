@@ -1,7 +1,16 @@
 import { createHash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
 import { open, rm } from 'node:fs/promises'
+import { basename, dirname } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import type { ProcessResult } from '@orca/process-host/process-spec'
+import {
+  matchesRange,
+  restorePartial,
+  savePartial,
+  strongTag,
+  type PartialArchive
+} from './runtime-archive-partial'
 import { writeAll } from '../../shared/archives/archive-file-write'
 import { waitForPromiseWithSignal } from '../../shared/concurrency/abort-signal-reason'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
@@ -13,7 +22,8 @@ import type { PinnedRuntimeArchive, PinnedRuntimeExecutable } from './pinned-run
 /** Hex digest of a download; npm publishes only a sha512 (its `dist.integrity`). */
 export type ArchiveDigest = { archiveSha256: string } | { archiveSha512: string }
 
-export type VerifiedArchive = Omit<PinnedRuntimeArchive, 'archiveSha256'> & ArchiveDigest
+export type VerifiedArchive = Omit<PinnedRuntimeArchive, 'archiveSha256'> &
+  ArchiveDigest & { archiveBytes?: number; partialPath?: string }
 
 const MAX_RUNTIME_ARCHIVE_BYTES = 200 * 1024 * 1024
 export const RUNTIME_ARCHIVE_RETRY_DELAYS_MS = [1_000, 3_000, 9_000]
@@ -28,17 +38,29 @@ export async function extractRuntimeArchive(
   timeoutMs = 120_000
 ): Promise<ProcessResult> {
   const { label } = runtime
+  // Luma: Windows' own tar loses letters outside the system's language, as in C:\Users\名字, so it is given names
+  // beside each other and starts in their folder, which is there: the archive was just put in it.
+  const beside =
+    process.platform === 'win32' &&
+    !archivePath.endsWith('.zip') &&
+    dirname(archivePath) === dirname(extractDir)
+      ? dirname(archivePath)
+      : null
+  const [archive, target] = beside
+    ? [basename(archivePath), basename(extractDir)]
+    : [archivePath, extractDir]
   const command = archivePath.endsWith('.zip')
     ? getZipExtractorCommand(archivePath, extractDir)
     : {
         file: getTarProgram(),
-        args: ['-xzf', archivePath, '-C', extractDir, ...(runtime.member ? [runtime.member] : [])],
+        args: ['-xzf', archive, '-C', target, ...(runtime.member ? [runtime.member] : [])],
         label: 'tar'
       }
   try {
     return await runProcess({
       program: command.file,
       args: command.args,
+      ...(beside ? { cwd: beside } : {}),
       timeoutMs,
       signal
     })
@@ -61,9 +83,31 @@ export class ReleaseMismatchError extends Error {}
 
 /** Blame the release only for proven mismatch; transport failures remain network errors. */
 export function downloadFailureMessage(label: string, error: unknown): string {
+  if (process.env.LUMA_MODE === 'public') {
+    if (
+      /ERR_(?:PROXY_CONNECTION_FAILED|TUNNEL_CONNECTION_FAILED|SOCKS_CONNECTION_FAILED)|failed: 407|proxy authentication/i.test(
+        String(error)
+      )
+    ) {
+      return 'Proxy connection failed'
+    }
+    if (/ENOSPC|no space left/i.test(String(error))) {
+      return 'Not enough disk space'
+    }
+    if (error instanceof InterruptedDownload) {
+      return 'Download interrupted'
+    }
+    if ((error as HttpStatusError)?.httpStatusCode) {
+      return 'Download server unavailable'
+    }
+  }
   return error instanceof ReleaseMismatchError
     ? `The ${label} download didn't match the release Orca expects, so nothing was installed. Updating Orca may fix this.`
     : `Couldn't download ${label}. Check your network connection or proxy, then try again.`
+}
+
+class InterruptedDownload extends Error {
+  readonly retryable = true
 }
 
 export async function downloadVerifiedArchive(
@@ -72,15 +116,16 @@ export async function downloadVerifiedArchive(
   fetcher: MainHttpClient['fetch'],
   signal?: AbortSignal,
   retryDelaysMs: readonly number[] = RUNTIME_ARCHIVE_RETRY_DELAYS_MS,
-  /** Restart from zero on each attempt. */
   onBytes?: (bytes: number) => void,
   connectTimeoutMs?: number
 ): Promise<void> {
+  const partial = await restorePartial(archive, destination)
   for (let attempt = 0; ; attempt += 1) {
     try {
       await downloadVerifiedArchiveOnce(
         archive,
         destination,
+        partial,
         fetcher,
         signal,
         onBytes,
@@ -90,14 +135,20 @@ export async function downloadVerifiedArchive(
     } catch (error) {
       const delay = retryDelaysMs[attempt]
       if (delay === undefined || signal?.aborted || !isRetryableDownloadError(error)) {
+        if (!(error instanceof ReleaseMismatchError)) {
+          await savePartial(archive, destination, partial).catch(() => undefined)
+        }
         throw error
       }
       console.warn(
         `[ssh] ${archive.label} download failed; retrying in ${delay}ms (attempt ${attempt + 2}):`,
         error instanceof Error ? error.message : error
       )
-      // Each attempt opens exclusively, so remove partial bytes before retrying.
-      await rm(destination, { force: true })
+      if (!partial.etag || !partial.bytes || partial.bytes >= (archive.archiveBytes ?? 0)) {
+        await rm(destination, { force: true })
+        partial.bytes = 0
+        partial.etag = null
+      }
       await waitForPromiseWithSignal(new Promise((resolve) => setTimeout(resolve, delay)), signal)
     }
   }
@@ -106,6 +157,7 @@ export async function downloadVerifiedArchive(
 async function downloadVerifiedArchiveOnce(
   archive: VerifiedArchive,
   destination: string,
+  partial: PartialArchive,
   fetcher: MainHttpClient['fetch'],
   signal?: AbortSignal,
   onBytes?: (bytes: number) => void,
@@ -134,12 +186,30 @@ async function downloadVerifiedArchiveOnce(
       : setTimeout(() => stall.abort(unanswered), connectTimeoutMs)
   try {
     // Verified files own the cache; no-store lets Remove free space and retries refetch.
-    const response = await fetcher(url, {
-      redirect: 'follow',
-      cache: 'no-store',
-      signal: downloadSignal
-    }).finally(() => clearTimeout(connectTimer))
-    if (!response.ok || !response.body) {
+    const request = (headers?: Record<string, string>) =>
+      fetcher(url, {
+        ...(headers && { headers }),
+        redirect: 'follow',
+        cache: 'no-store',
+        signal: downloadSignal
+      }).finally(() => clearTimeout(connectTimer))
+    let response = await request(
+      partial.etag && partial.bytes
+        ? { Range: `bytes=${partial.bytes}-`, 'If-Range': partial.etag }
+        : undefined
+    )
+    const size = archive.archiveBytes
+    const resume = matchesRange(response, partial, size)
+    if (!resume && partial.bytes && [200, 206, 416, 412].includes(response.status)) {
+      await rm(destination, { force: true })
+      partial.bytes = 0
+      partial.etag = null
+      if (response.status !== 200) {
+        await response.body?.cancel().catch(() => undefined)
+        response = await request()
+      }
+    }
+    if ((size && !resume && response.status !== 200) || !response.ok || !response.body) {
       await response.body?.cancel().catch(() => undefined)
       const text = `${label} download failed: ${response.status} ${response.statusText}`
       const missing = response.status === 404 || response.status === 410
@@ -154,17 +224,39 @@ async function downloadVerifiedArchiveOnce(
       await response.body.cancel().catch(() => undefined)
       throw new ReleaseMismatchError(`${label} download exceeded the archive size limit`)
     }
-    const handle = await open(destination, 'wx', 0o600).catch(async (error) => {
+    const etag = response.headers.get('etag')
+    partial.etag =
+      size &&
+      encoding === 'identity' &&
+      etag &&
+      strongTag.test(etag) &&
+      response.headers.get('accept-ranges') !== 'none'
+        ? etag
+        : null
+    const handle = await open(destination, resume ? 'a' : 'wx', 0o600).catch(async (error) => {
       await response.body?.cancel().catch(() => undefined)
       throw error
     })
     const reader = response.body.getReader()
     const hash = createHash(algorithm)
-    let total = 0
+    let total = partial.bytes
     try {
+      if (resume) {
+        for await (const bytes of createReadStream(destination, { signal })) {
+          hash.update(bytes)
+        }
+        onBytes?.(total)
+      }
       for (;;) {
         downloadSignal.throwIfAborted()
-        const chunk = await waitForPromiseWithSignal(reader.read(), downloadSignal)
+        const chunk = await waitForPromiseWithSignal(reader.read(), downloadSignal).catch(
+          (cause: unknown) => {
+            if (!size || signal?.aborted) {
+              throw cause
+            }
+            throw new InterruptedDownload(`${label} download interrupted`, { cause })
+          }
+        )
         if (chunk.done) {
           break
         }
@@ -178,12 +270,16 @@ async function downloadVerifiedArchiveOnce(
         }
         hash.update(chunk.value)
         await writeAll(handle, chunk.value)
+        partial.bytes = total
       }
     } catch (error) {
       await reader.cancel().catch(() => undefined)
       throw error
     } finally {
       await handle.close()
+    }
+    if (size && total !== size) {
+      throw new InterruptedDownload(`${label} download interrupted`)
     }
     const actual = hash.digest('hex')
     if (actual !== expected) {
@@ -195,6 +291,14 @@ async function downloadVerifiedArchiveOnce(
     // Normalize fetch’s own AbortError back to our reason (stalled or unanswered) unless the caller canceled.
     const downloadError = stall.signal.aborted && !signal?.aborted ? stall.signal.reason : error
     stall.abort()
+    if (
+      stall.signal.reason === stalled &&
+      archive.archiveBytes &&
+      partial.bytes &&
+      !signal?.aborted
+    ) {
+      throw new InterruptedDownload(`${label} download interrupted`, { cause: downloadError })
+    }
     throw downloadError
   } finally {
     clearTimeout(stallTimer)

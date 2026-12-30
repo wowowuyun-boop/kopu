@@ -46,6 +46,8 @@ export type NativeChatComposerRoom = {
   }
   mentions: readonly NativeChatRoomMention[]
   placeholder: string
+  /** Words only: `/` and `@` open no menu and run no command. */
+  plain?: true
   /** Keeps the context ring's place while its session has nothing to report. */
   holdsContextUsage?: true
   withFiles?: true

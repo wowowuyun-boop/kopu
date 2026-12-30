@@ -6,6 +6,7 @@ import {
   DEFAULT_HARDENING_CACHE_BOUNDS,
   SecurePathHardeningCache
 } from '../../shared/secure-storage/secure-path-hardening-cache'
+import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { fileStatSignature } from '../filesystem/file-stat-signature'
 import { bestEffortFsyncDirectory } from '../../shared/secure-storage/secure-file-async-write'
 import {
@@ -40,6 +41,16 @@ export async function credentialFileExists(path: string): Promise<boolean> {
     return true
   } catch {
     return false
+  }
+}
+
+/** Only a file known not to be there is absent; one that can not be read is not. */
+export async function credentialFileIsAbsent(path: string): Promise<boolean> {
+  try {
+    await stat(path)
+    return false
+  } catch (error) {
+    return isDefinitiveAbsence(error)
   }
 }
 

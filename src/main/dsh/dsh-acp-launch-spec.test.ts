@@ -1,8 +1,9 @@
+import { NATIVE_CHAT_COMPACTING_ACTIVITY } from '../../shared/native-chat/transcript/turns/native-chat-turn-status'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { YOLO_TUI_AGENT_ENV } from '../../shared/agent-launch/permissions/tui-agent-permissions'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
@@ -25,6 +26,7 @@ import {
 } from '../acp/options/acp-live-permission-mode'
 import { AcpStructuredOptions } from '../acp/options/acp-structured-options'
 import { acpStructuredAgentDefinition } from '../acp/session/acp-structured-agent-definitions'
+import { AcpTimelineTranslator } from '../acp/timeline/acp-timeline-translator'
 import { resolveProviderChildEnv } from '../provider-process/provider-process-launch'
 import { structuredAgentLaunchEnv } from '../runtime/agent-session/environment/structured-agent-launch-env'
 import { mergeSessionEnvironment } from '../runtime/agent-session/environment/structured-session-child-env'
@@ -258,6 +260,74 @@ describe('DSH full-access permission boundary (#73094)', () => {
   })
 })
 
+describe('DSH model-call retries', () => {
+  it('passes each scheduled retry of the chat on to Orca as a retry notice', async () => {
+    const { log } = await openSavedDshSession([null, null], false)
+    const written: string[] = []
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation((line) => {
+      written.push(String(line))
+      return true
+    })
+    try {
+      const failure = { code: 'RATE_LIMIT', status: 429, message: 'model_cooldown' }
+      const event = { type: 'llm/retry', data: { retry: 2, maxRetries: 5, failure } }
+      log({ header: { id: 'chat' } }, { type: 'llm/retry-started', data: {} })
+      log({ header: { id: 'helper', origin: 'subagent' } }, event)
+      log({ header: { id: 'chat' } }, event)
+    } finally {
+      write.mockRestore()
+    }
+    expect(written).toHaveLength(1)
+    expect(written[0]).toMatch(/^[^\n]+\n$/)
+    const { method, params } = JSON.parse(written[0]!)
+
+    const lane = new AcpTimelineTranslator({ sessionId: 'chat', dialect: DSH_LAUNCH_SPEC.dialect })
+    lane.openPrompt('prompt-1', 1)
+    expect(lane.notification(method, params, 2)).toMatchObject([
+      {
+        type: 'item.update',
+        body: {
+          kind: 'status',
+          failure: {
+            kind: 'providerRetrying',
+            retry: { error: 'rate_limit', status: 429, attempt: 2, maxRetries: 5 }
+          }
+        }
+      }
+    ])
+  })
+})
+
+describe('DSH compaction', () => {
+  it('shows as activity while the chat itself is summed up, and no longer', async () => {
+    const { log } = await openSavedDshSession([null, null], false)
+    const written: string[] = []
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation((line) => {
+      written.push(String(line))
+      return true
+    })
+    try {
+      const event = (type: string) => ({ type, data: { compactionId: 'c1', turn: 3 } })
+      log({ header: { id: 'helper', origin: 'subagent' } }, event('compaction/start'))
+      log({ header: { id: 'chat' } }, event('compaction/start'))
+      log({ header: { id: 'chat' } }, event('compaction/summary'))
+      log({ header: { id: 'chat' } }, event('compaction/end'))
+    } finally {
+      write.mockRestore()
+    }
+    const lane = new AcpTimelineTranslator({ sessionId: 'chat', dialect: DSH_LAUNCH_SPEC.dialect })
+    lane.openPrompt('prompt-1', 1)
+    const events = written.map((line) => {
+      const { method, params } = JSON.parse(line)
+      return lane.notification(method, params, 2)
+    })
+    expect(events).toEqual([
+      [{ type: 'activity', text: NATIVE_CHAT_COMPACTING_ACTIVITY }],
+      [{ type: 'activity', text: null }]
+    ])
+  })
+})
+
 describe('DSH saved session permissions (#76733)', () => {
   it.each([
     { saved: ['workspace-write', 'ask'], full: true, runs: ['workspace-write', 'ask'], kept: true },
@@ -335,11 +405,13 @@ async function openSavedDshSession(
   const sandbox = () => logged.sandbox ?? (fullAccess ? 'danger-full-access' : 'workspace-write')
   const policy = fullAccess ? 'never' : 'ask'
   const created: ((event: { agent: { session: typeof session } }) => void)[] = []
+  let log: (session: object, event: object) => void = () => undefined
   const plugin = await import(pathToFileURL(join(dir, 'orca-instructions.mjs')).href)
   plugin.apply({
     sandboxPolicy: { resolve: () => ({ mode: sandbox() }), overrideOf: () => logged.sandbox },
     approval: { config: { policy }, overrideOf: () => logged.approval },
-    on: (_event: string, listener: (typeof created)[number]) => created.push(listener),
+    on: (event: string, listener: (typeof created)[number] & typeof log) =>
+      event === 'session/event' ? (log = listener) : created.push(listener),
     provide: () => undefined
   })
   if (removeLaunchFolder) {
@@ -348,6 +420,7 @@ async function openSavedDshSession(
   created.forEach((listener) => listener({ agent: { session } }))
   return {
     appended,
+    log,
     running: () => [sandbox(), logged.approval ?? policy],
     reopenNotice: async () => (await launch?.reopenNotice?.()) ?? null
   }

@@ -225,11 +225,20 @@ export function isSubmissionRejectionFact(
   return isSubmissionRejectionKind(fact.kind)
 }
 
+let explainDiagnostic = (text: string): string => text
+/** Lets a host say the known cause of a provider's error first, such as its proxy being down. */
+export function explainProviderDiagnostics(explain: (text: string) => string): void {
+  explainDiagnostic = explain
+}
+
 export function providerDiagnostic(
   text: string,
   audience: ProviderDiagnosticAudience
 ): ProviderDiagnostic | undefined {
-  const bounded = sliceAtCodeUnitLimit(text.trim(), MAX_PROVIDER_DIAGNOSTIC_CHARS).trim()
+  const bounded = sliceAtCodeUnitLimit(
+    explainDiagnostic(text.trim()),
+    MAX_PROVIDER_DIAGNOSTIC_CHARS
+  ).trim()
   return bounded ? { text: bounded, audience } : undefined
 }
 

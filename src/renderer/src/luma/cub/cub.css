@@ -1,0 +1,60 @@
+/* 头像小怪物：全用 transform，左栏多个一起动也不重画。 */
+.lm-cub {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.lm-cub-pose {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 92%;
+  transition: transform 320ms ease-out;
+}
+.lm-cub-body,
+.lm-cub-look,
+.lm-cub-pose svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* 平时眼睛在正中间；左栏里鼠标靠近时，往鼠标那边挪一点 */
+.lm-cub-look {
+  transform: translate(var(--look-x, 0%), var(--look-y, 0%));
+  transition: transform 260ms ease-out;
+}
+/* 干活时在想：眼睛略往上，身体和眼神慢慢左右晃 */
+.lm-cub[data-mood='think'] .lm-cub-look {
+  transform: translateY(-1.9%);
+}
+.lm-cub[data-live][data-mood='think'] .lm-cub-pose {
+  animation: lm-cub-sway 1.75s ease-in-out infinite alternate;
+}
+.lm-cub[data-live][data-mood='think'] .lm-cub-look {
+  animation: lm-cub-wonder 1.75s ease-in-out infinite alternate;
+}
+@keyframes lm-cub-sway {
+  from {
+    transform: rotate(calc(var(--cub-sway, 3deg) * -1));
+  }
+  to {
+    transform: rotate(var(--cub-sway, 3deg));
+  }
+}
+@keyframes lm-cub-wonder {
+  from {
+    transform: translate(calc(var(--cub-aside, 2.6%) * -1), var(--cub-up, -1.9%));
+  }
+  to {
+    transform: translate(var(--cub-aside, 2.6%), var(--cub-up, -1.9%));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lm-cub *,
+  .lm-cub[data-live] * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

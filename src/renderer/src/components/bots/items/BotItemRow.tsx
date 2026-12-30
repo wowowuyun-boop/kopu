@@ -25,6 +25,7 @@ import { BotSearchMarkedText } from '../BotSearchResultRow'
 import { BotItemHoverCard } from './BotItemHoverCard'
 import { BotItemNumberColumn } from './BotItemNumberColumn'
 import { BotItemRowFace } from './BotItemRowFace'
+import { botItemStatusName } from './bot-item-status-name'
 import { BotItemStatusIcon } from './BotItemStatusIcon'
 import { BOT_ITEM_ROW_ACTION_OVERLAY } from './bot-item-row-hover-actions'
 import { BotItemSnoozeMenuItems, type BotItemSnoozing } from './BotItemSnooze'
@@ -191,7 +192,7 @@ function BotItemRowView({
     <div
       ref={rowRef}
       role={listItem ? 'listitem' : undefined}
-      data-bot-item={item.number}
+      data-bot-item={item.number} data-luma-status={item.status}
       className={cn(
         'group/item relative flex min-w-0 items-start gap-2 rounded-sm px-2 py-1 hover:bg-accent has-[:focus-visible]:bg-accent has-[[aria-expanded=true]]:bg-accent has-[[data-state=open]]:bg-accent',
         enterTarget &&
@@ -252,6 +253,7 @@ function BotItemRowView({
                     item.title
                   )}
                 </span>
+                <span className="luma-progress">{botItemStatusName(item.status,t)}</span>
                 {/* Only open rows have hover actions, so only they give the age up to them. */}
                 <span
                   className={cn(

@@ -1,6 +1,7 @@
 import { ipcMain, Notification, type BrowserWindow } from 'electron'
 import { QUIT_RENDERER_ACK_TIMEOUT_MS } from '../../../shared/app-lifecycle/shutdown/quit-teardown-deadline'
 import { translateMain } from '../../i18n/main-i18n'
+import { isSystemSessionEnding } from '../../crash-reporting/process-exits/expected-teardown-state'
 import { canHideToSystemTray } from '../../tray/system-tray'
 import { cancelPendingTrayClose, requestTrayClose } from './pending-tray-close'
 import type { NativeSettingsProjection } from '../../core-desktop/native-settings-projection'
@@ -125,6 +126,24 @@ export function installMainWindowCloseLifecycle(args: {
     return true
   }
 
+  if (process.env.LUMA_ROOT) {
+    // Loaded early: whether a window is in sight decides what Windows tells the owner.
+    void import('../../luma/luma-quit')
+  }
+  /** Lumako looks first whether a Bot is still at something; then it quits, or stays by the clock. */
+  const leaveToLuma = (): boolean => {
+    if (
+      !process.env.LUMA_ROOT ||
+      mainWindow.isDestroyed() ||
+      opts?.getIsQuitting?.() === true ||
+      isSystemSessionEnding()
+    ) {
+      return false
+    }
+    void import('../../luma/luma-quit').then(({ closeLumaWindow }) => closeLumaWindow(mainWindow))
+    return true
+  }
+
   const hideWindowToTray = (): void => {
     mainWindow.hide()
     // Persist the one-time tray notice so later minimize actions stay quiet.
@@ -157,7 +176,7 @@ export function installMainWindowCloseLifecycle(args: {
       cancelPendingTrayClose(mainWindow)
     }
     // Alt+F4/programmatic closes need the same tray guard as the custom X.
-    if (!windowCloseConfirmed && !userQuitClose && hideToTrayIfEnabled()) {
+    if (!windowCloseConfirmed && !userQuitClose && (leaveToLuma() || hideToTrayIfEnabled())) {
       e.preventDefault()
       return
     }
@@ -284,7 +303,7 @@ export function installMainWindowCloseLifecycle(args: {
         return
       }
       // Custom X bypasses native close; apply the tray guard here too.
-      if (hideToTrayIfEnabled()) {
+      if (leaveToLuma() || hideToTrayIfEnabled()) {
         return
       }
       sendCloseRequestAfterPreparation(() => {

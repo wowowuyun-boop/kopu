@@ -23,6 +23,7 @@ import { BotRunsOnPicker } from './BotRunsOnPicker'
 import { BotNameSuggestion, NewBotDialogFooter, NewBotTopBand } from './NewBotDialogFooter'
 import { BotImportNudge } from './BotImportNudge'
 import { openCreatedBot } from './bot-create-open'
+import { LumaFaces } from './LumaFaces'
 import { NewBotPictureButton } from './NewBotPictureButton'
 import { useNewBotHostLooks, useNewBotPicture } from './use-new-bot-picture'
 import { followedByPicture, useNewBotDialogPicture } from './use-new-bot-generate-face'
@@ -297,6 +298,7 @@ export function NewBotDialogBody({
             <BotImportNudge open={open} onImport={() => leaveDialog(onImport)} />
           ) : null}
           <div className="space-y-3 pt-1">
+            {!fromShare && <LumaFaces picture={picture} disabled={creating} />}
             <NewBotPictureButton {...pictureButton} onLeaveForSettings={leaveDialog}>
               <ImeInput
                 ref={nameRef}

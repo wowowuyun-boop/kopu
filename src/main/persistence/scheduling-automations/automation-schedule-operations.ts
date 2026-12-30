@@ -132,6 +132,10 @@ export function getAutomationScheduleSpreadMs(
   authority: AutomationStorageAuthority,
   occurrence: number
 ): number {
+  // One person's computer: nothing piles up at :00, and what is said for 8:00 is meant for 8:00.
+  if (process.env.LUMA_ROOT) {
+    return 0
+  }
   return automationScheduleSpreadMs(
     automation,
     occurrence,

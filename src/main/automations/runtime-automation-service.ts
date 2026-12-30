@@ -18,6 +18,7 @@ import {
 import { createRuntimeTerminalBlockedNotifier } from './observation/automation-run-owner-notice'
 import { bindBotAutomations, botAutomationServiceOptions } from './bot-automation-service-wiring'
 import { runtimeBotRunsNotLaunched } from '../bots/bot-could-not-finish'
+import { runtimeLumaTimers } from '../luma/luma-timers'
 import { automationSystemSettled } from './dispatch/automation-wake-settle'
 import type { AutomationLaunch, AutomationLauncher } from './launch/automation-launch'
 import type { launchAutomationChatAgent } from './launch/automation-chat-agent-launch'
@@ -146,6 +147,8 @@ export function createRuntimeAutomationService(input: {
     createRuntimeTerminalBlockedNotifier(runtime, () => store.listAutomations())
   )
   const service = new AutomationService(store, {
+    // A reminder at 8:00 is wanted at 8:00, not within the minute.
+    ...(process.env.LUMA_ROOT ? { tickMs: 15_000, luma: runtimeLumaTimers(runtime) } : {}),
     claudeUsage,
     codexUsage,
     terminalObserver: {

@@ -1,5 +1,6 @@
 import { installElectronNativeServices } from '../host/electron-native-services'
 import { captureBackendBootstrap } from '../backend-desktop/backend-supervisor'
+import { noteOpeningAtStart } from '../luma/opening/opening-first'
 import { app } from 'electron'
 import os from 'node:os'
 import { join } from 'node:path'
@@ -269,6 +270,10 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   if (!skip && !bypass && !acquireDesktopProfileLockOrExplain(getCanonicalUserDataPath())) {
     return false
   }
+  if (process.env.LUMA_ROOT) {
+    // Before anything of this start is made there, or an old installation looks like a new one and the other way round.
+    noteOpeningAtStart(app.getPath('userData'))
+  }
   state.profileStateAdmission = acquireProfileStateRuntimeAdmission(getCanonicalUserDataPath())
   // Renderer and worker defaults must be fixed before any session exists.
   initializeBrowserProcessUserAgent(
@@ -279,7 +284,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   setSecretStore(new ElectronSecretStore())
   installElectronNativeServices()
   // Couple only dev desktop lifetime; serve must outlive its CLI shim/background-shell parent.
-  const shouldCoupleToDevParent = isDev && !state.isServeMode
+  const shouldCoupleToDevParent = !process.env.LUMA_MODE && isDev && !state.isServeMode
   installDevParentDisconnectQuit(shouldCoupleToDevParent)
   installDevParentWatchdog(shouldCoupleToDevParent)
   installDevParentSignalQuit(shouldCoupleToDevParent)
@@ -333,3 +338,4 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   registerGpuLifecycleHandlers()
   return true
 }
+

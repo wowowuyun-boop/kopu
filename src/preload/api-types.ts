@@ -72,6 +72,7 @@ import type { OauthLoopbackApi } from '../shared/oauth-loopback-ipc'
 import type { SlackHandOffApi } from './api/slack-hand-off-api'
 import type { SharedBotHostsApi } from './api/shared-bot-hosts-api'
 import type { AvatarGenerationApi } from '../shared/avatar-generation/avatar-generation-contract'
+import type { OpeningApi } from '../shared/luma/opening'
 import type { SpeechApi } from './api/speech/speech-api'
 import type { SshApi } from './api/ssh/ssh-api'
 import type { PlainSshTerminalApi } from './api/terminal/plain-ssh-terminal-bridge'
@@ -165,6 +166,13 @@ export type PreloadApi = {
   slackHandOff: SlackHandOffApi
   sharedBotHosts: SharedBotHostsApi
   avatarGeneration: AvatarGenerationApi
+  lumaOpening: OpeningApi
+  lumaApps: (
+    request: import('../shared/luma/composio').AppRequest
+  ) => Promise<import('../shared/luma/composio').AppReply>
+  lumaGitHub: (
+    request: import('../shared/luma/github').GitHubRequest
+  ) => Promise<import('../shared/luma/github').GitHubStatus>
   skills: SkillsApi
   pet: PetApi
   appIcon: AppIconApi

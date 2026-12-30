@@ -4,6 +4,10 @@ import type { AntigravityChatAuthConfig } from '../../../agent-accounts/antigrav
 export type AgentSessionUsageLimitContinue = {
   turnItemId: string
   resetsAt: number
+  /** The account named no reset; this is when Lumako tries next. */
+  guessed?: true
+  /** It ran out again right after the reset it was given. */
+  soon?: true
   /** When Orca continues instead of `resetsAt`: later while the account still shows spent,
    *  earlier once the chat would continue on another account. Absent: `resetsAt`. */
   continueAt?: number

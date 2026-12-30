@@ -93,6 +93,7 @@ export async function resolveConfiguredOrSystemProxyEnv(
     platform?: NodeJS.Platform
     signal?: AbortSignal
     resolveTimeoutMs?: number
+    requireResolution?: boolean
     /** Opt-in TTL for reusing settled system-proxy lookups; callers that opt in must invalidate on proxy connect errors. */
     cacheTtlMs?: number
   }
@@ -136,33 +137,37 @@ export async function resolveConfiguredOrSystemProxyEnv(
   if (options.signal?.aborted) {
     return { env, fallbackEnvs: [], source: 'none' }
   }
+  const unavailable = (): ResolvedChildProxyEnv => {
+    if (options.requireResolution) throw new Error('系统代理读取失败，请重试。')
+    return { env, fallbackEnvs: [], source: 'none' }
+  }
   const proxySession =
     options.proxySession !== undefined ? options.proxySession : safeDefaultProxySession()
   if (!proxySession) {
-    return { env, fallbackEnvs: [], source: 'none' }
+    return unavailable()
   }
 
   const deadline =
     Date.now() + (options.resolveTimeoutMs ?? DEFAULT_SYSTEM_PROXY_RESOLVE_TIMEOUT_MS)
   if (deadline - Date.now() <= 0) {
-    return { env, fallbackEnvs: [], source: 'none' }
+    return unavailable()
   }
   const readiness = coalescedProxySessionReadiness(proxySession)
   if (readiness !== true) {
     if (readiness === false) {
-      return { env, fallbackEnvs: [], source: 'none' }
+      return unavailable()
     }
     const settled = await awaitBounded(readiness, deadline - Date.now(), options.signal)
     if (!settled.ok || !settled.value) {
-      return { env, fallbackEnvs: [], source: 'none' }
+      return unavailable()
     }
   }
   if (options.signal?.aborted || deadline - Date.now() <= 0) {
-    return { env, fallbackEnvs: [], source: 'none' }
+    return unavailable()
   }
   // A session pinned to an app/env override (e.g. HTTP_PROXY-only startup pin) does not reflect OS system policy.
   if (isProxySessionPinnedOverride(proxySession)) {
-    return { env, fallbackEnvs: [], source: 'none' }
+    return unavailable()
   }
 
   const cacheTtlMs = options.cacheTtlMs && options.cacheTtlMs > 0 ? options.cacheTtlMs : 0
@@ -198,6 +203,10 @@ export async function resolveConfiguredOrSystemProxyEnv(
       allLookupsSucceeded = false
       continue
     }
+    if (options.requireResolution && !parsed.directFirst && !parsed.proxies.length) {
+      if (parsed.hasUnsupportedProxy) return { env, fallbackEnvs: [], source: 'unsupported-system-proxy' }
+      return unavailable()
+    }
     if (parsed.directFirst || (parsed.proxies.length === 0 && parsed.hasDirectFallback)) {
       const host = parseProxyBypassTarget(targetUrl)?.host
       if (host) {
@@ -210,6 +219,7 @@ export async function resolveConfiguredOrSystemProxyEnv(
     }
   }
 
+  if (options.requireResolution && !allLookupsSucceeded) return unavailable()
   if (hasStrictUnsupported) {
     return { env, fallbackEnvs: [], source: 'unsupported-system-proxy' }
   }
@@ -231,7 +241,7 @@ export async function resolveConfiguredOrSystemProxyEnv(
     return {
       env,
       fallbackEnvs: [],
-      source: allowDirectFallback ? 'none' : 'conflicting-system-proxy'
+      source: allowDirectFallback && !options.requireResolution ? 'none' : 'conflicting-system-proxy'
     }
   }
   const extraBypass = [...SYSTEM_PROXY_LOOPBACK_BYPASS, ...directHosts]
@@ -241,7 +251,7 @@ export async function resolveConfiguredOrSystemProxyEnv(
       platform
     })
   )
-  if (allowDirectFallback) {
+  if (allowDirectFallback && !options.requireResolution) {
     envs.push(baseEnv)
   }
   return { env: envs[0], fallbackEnvs: envs.slice(1), source: 'system' }

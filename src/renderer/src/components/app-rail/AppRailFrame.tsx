@@ -32,7 +32,7 @@ export function AppRailFrame({
   return (
     <div
       data-app-rail-auto-hide={autoHide ? (peeking ? 'peeking' : 'hidden') : undefined}
-      className={cn('relative flex min-h-0 flex-1 shrink-0 flex-col', autoHide ? 'w-0' : 'w-10')}
+      className={cn('relative flex min-h-0 flex-1 shrink-0 flex-col', autoHide ? 'w-0' : 'w-16')}
     >
       {autoHide ? <AppRailEdgeLip active={!peeking} handlers={lipHandlers} /> : null}
       <nav
@@ -43,7 +43,7 @@ export function AppRailFrame({
         // Not on the lip: it spans the full height while the rail is hidden and would snapshot DevTools all the time.
         data-paints-over-native-views={autoHide ? '' : undefined}
         className={cn(
-          'group/rail flex flex-col bg-worktree-sidebar',
+          'luma-rail group/rail flex flex-col bg-worktree-sidebar',
           autoHide
             ? // Inset from the edge, rounded and lifted; hidden, it waits off the left edge but stays in the tab order.
               // The ::before bridges the inset gap so a pointer resting on the window edge still counts as over the rail.
@@ -52,7 +52,7 @@ export function AppRailFrame({
                 peeking ? 'translate-x-0' : '-translate-x-[calc(100%+16px)]'
               )
             : cn(
-                'relative min-h-0 w-10 flex-1 shrink-0',
+                'relative min-h-0 w-16 flex-1 shrink-0',
                 divider &&
                   'after:pointer-events-none after:absolute after:top-2.5 after:right-0 after:bottom-2.5 after:w-px after:bg-worktree-sidebar-border'
               )

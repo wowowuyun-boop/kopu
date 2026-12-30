@@ -196,18 +196,19 @@ export async function composeDesktopCore(
 ): Promise<void> {
   const { store, paths, native } = deps
   // Load interrupted deletion records before listings so first paint shows Deleting.
-  await prepareWorktreeRemovalsForStore(store)
+  // Observers and usage stores initialize synchronously so account/bot/orchestration preloads can overlap.
   native.startObservers()
   startCoreObservers(core, store, deps)
-  await initializeMainProcessAccountServices(core, {
-    store,
-    homePath: paths.home,
-    isQuitting: native.isQuitting,
-    openExternal: native.openExternal
-  })
   // Serve answers phones and paired desktops at once; a desktop profile without them loads them on demand.
   // Restart recovery reads an existing orchestration database synchronously during construction.
   await Promise.all([
+    prepareWorktreeRemovalsForStore(store),
+    initializeMainProcessAccountServices(core, {
+      store,
+      homePath: paths.home,
+      isQuitting: native.isQuitting,
+      openExternal: native.openExternal
+    }),
     loadBotSubsystemsForProfile(store, native.isServeMode()),
     loadOrchestrationDbClassIfPresent(store)
   ])
@@ -255,7 +256,20 @@ export async function composeDesktopCore(
   })
   installFirstWorkRenameHookSubscription(firstWorkRenameDeps(store, runtime))
   installAgentTurnWorktreeActivity()
-  await setupMainProcessPlugins(core, store)
+  await setupMainProcessPlugins(
+    core,
+    store,
+    process.env.LUMA_ROOT && !native.isServeMode()
+      ? {
+          deferStartup: (task) =>
+            native.afterFirstWindowShown(() => {
+              // Let renderer hydration and active chat mount finish before plugin disk discovery runs; on-demand IPC still initializes immediately.
+              const timer = setTimeout(task, 1_500)
+              timer.unref?.()
+            }, WORKTREE_TRASH_SWEEP_FALLBACK_MS)
+        }
+      : undefined
+  )
   startBrowserAutomation(core, runtime, native, paths.userData)
   const { promise: providerMaintenanceReady, resolve: releaseProviderMaintenance } =
     Promise.withResolvers<void>()

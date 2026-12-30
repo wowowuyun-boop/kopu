@@ -1,5 +1,4 @@
 import { join } from 'node:path'
-import type { WindowsHostInteractiveLoginSpawn } from '../../providers/shell-launch/windows/windows-interactive-login-spawn'
 import { buildWindowsHostInteractiveLoginSpawn } from '../../providers/shell-launch/windows/windows-interactive-login-spawn'
 import { withCliRuntimeOnPath } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
 import { CODEX_LOGIN_CANCELLED_MESSAGE } from '../../../shared/agent-accounts/codex/codex-auth-errors'
@@ -10,7 +9,11 @@ import { getSpawnArgsForWindows } from '../../../shared/shell/launch/windows-bat
 import { runWslProcess } from '../../wsl/execution/wsl-runner'
 import { parseCodexLoginAuthUrl } from './codex-login-auth-url'
 import { DEVICE_AUTH_TIMEOUT_MS, parseCodexDeviceAuthPrompt } from './codex-device-auth-prompt'
-import { loginAuthChanged, readLoginAuthSnapshot } from './codex-login-auth-snapshot'
+import {
+  loginAuthChanged,
+  readLoginAuthSnapshot,
+  resolveCodexLoginCloseError
+} from './codex-login-auth-snapshot'
 import {
   buildWslCodexAvailabilityScript,
   buildWslCodexLoginArgs,
@@ -77,7 +80,9 @@ async function runCodexLoginProcess(
     throw new Error(CODEX_LOGIN_CANCELLED_MESSAGE)
   }
 
-  if (dependencies.copyLink && !deviceAuth) {
+  // Luma opens the link itself: a browser `codex login` starts would inherit Luma's private profile folders.
+  const lumaOpensLink = Boolean(process.env.LUMA_ROOT) && !wslInfo && !dependencies.copyLink
+  if ((dependencies.copyLink || lumaOpensLink) && !deviceAuth) {
     const { copyCodexLoginLink } = await import('./codex-copy-login')
     if (cancellation.isCancelled()) {
       throw new Error(CODEX_LOGIN_CANCELLED_MESSAGE)
@@ -89,7 +94,12 @@ async function runCodexLoginProcess(
       timeoutMs: loginTimeoutMs,
       cancellation,
       authenticated,
-      onAuthUrl: dependencies.onAuthUrl
+      onAuthUrl: (url) => {
+        dependencies.onAuthUrl(url)
+        if (lumaOpensLink) {
+          dependencies.openWslAuthUrl?.(url)
+        }
+      }
     })
   }
 
@@ -252,23 +262,27 @@ async function runCodexLoginProcess(
     }
 
     const onClose = async (closeEventCode: number | null): Promise<void> => {
-      const code = (await spawnConfig.interactiveLogin?.readExitCode()) ?? closeEventCode
-      settle(() => {
-        // A forced post-auth exit remains successful unless credentials are definitively absent.
-        // An unreadable snapshot cannot revoke success and trigger destructive rollback.
-        if (code === 0 || (postAuthKillStarted && readLoginAuthSnapshot(authJsonPath) !== null)) {
-          resolvePromise()
-          return
-        }
-        const trimmedOutput = output.trim()
-        rejectPromise(
-          new Error(
-            trimmedOutput
-              ? `Codex login failed: ${trimmedOutput}`
-              : `Codex login exited with code ${code ?? 'unknown'}.`
-          )
-        )
+      if (settled) {
+        return
+      }
+      // The process already exited; stop timers before async exit/credential reads.
+      detachTimersAndListeners()
+      const relayExitCode = spawnConfig.interactiveLogin
+        ? await spawnConfig.interactiveLogin.readExitCode()
+        : undefined
+      if (settled) {
+        return
+      }
+      const failure = await resolveCodexLoginCloseError({
+        authJsonPath,
+        initialSnapshot: initialAuthSnapshot,
+        hasBaseline: !wslInfo,
+        postAuthKillStarted,
+        code: relayExitCode ?? closeEventCode,
+        exitCodeUnknown: spawnConfig.interactiveLogin !== null && relayExitCode === null,
+        output
       })
+      settle(() => (failure ? rejectPromise(failure) : resolvePromise()))
     }
 
     child.stdout?.on('data', readStdout)
@@ -278,17 +292,7 @@ async function runCodexLoginProcess(
   })
 }
 
-function createHostLoginSpawn(
-  managedHomePath: string,
-  deviceAuth: boolean,
-  codexCommand: string
-): {
-  command: string
-  args: string[]
-  env: NodeJS.ProcessEnv
-  codexCommand: string
-  interactiveLogin: WindowsHostInteractiveLoginSpawn | null
-} {
+function createHostLoginSpawn(managedHomePath: string, deviceAuth: boolean, codexCommand: string) {
   const loginArgs = deviceAuth ? ['login', '--device-auth'] : ['login']
   // Windows login needs a console to read paste-code and device-auth prompts.
   const interactiveLogin =

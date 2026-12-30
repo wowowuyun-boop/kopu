@@ -131,13 +131,21 @@ export async function resolveAgySignInProxyEnv(
   if (hasExplicitEmptyHttpsProxy(baseEnv, platform)) {
     return { env: baseEnv }
   }
+  const system = process.env.LUMA_MODE === 'public' && !process.env.LUMA_PROXY
   const resolved = await resolveConfiguredOrSystemProxyEnv(baseEnv, {
+    requireResolution: system,
     settings,
     targetUrls: ANTIGRAVITY_SIGN_IN_PROXY_PROBE_URLS,
     platform,
     signal
   })
   signal.throwIfAborted()
+  if (system && resolved.source === 'unsupported-system-proxy') {
+    throw new Error('请给 Antigravity 使用 HTTP、HTTPS 或 SOCKS5 代理。')
+  }
+  if (system && resolved.source === 'conflicting-system-proxy') {
+    throw new Error('Antigravity 登录需要同一个代理，请在「设置 → 网络」填写 HTTP 代理。')
+  }
   if (resolved.source === 'unsupported-system-proxy') {
     return { env: baseEnv, proxyFallbackReason: ANTIGRAVITY_SIGN_IN_UNSUPPORTED_SYSTEM_PROXY_ERROR }
   }
@@ -146,7 +154,7 @@ export async function resolveAgySignInProxyEnv(
   }
   const primary = resolved.env ?? baseEnv
   const chosen =
-    resolved.fallbackEnvs.length > 0
+    !system && resolved.fallbackEnvs.length > 0
       ? await selectReachableCandidate([primary, ...resolved.fallbackEnvs], platform, signal)
       : primary
   signal.throwIfAborted()

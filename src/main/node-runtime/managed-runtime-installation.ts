@@ -114,9 +114,23 @@ export class ManagedRuntimeInstallation {
     return this.state.subscribe(onChange)
   }
 
+  /** Luma: learn what an install would fetch, and so its size, for a computer that has no copy yet. */
+  async lookUp(): Promise<void> {
+    if (this.running || !this.runtime.refreshPin || (await this.status()).source !== null) {
+      return
+    }
+    await this.runtime.refreshPin()
+    this.facts = null
+    this.state.set(this.state.get().value)
+  }
+
   private async readInstalledFacts(): Promise<InstalledFacts> {
     const pin = this.runtime.pin()
-    const { release, broken, unreadable } = resolveInstalledRuntimeRelease(this.root, pin)
+    const { release, broken, unreadable } = resolveInstalledRuntimeRelease(
+      this.root,
+      pin,
+      this.runtime.accepts
+    )
     // Until a pin is known, a verified local copy is usable and has no known update.
     const installedCurrent = release !== null && (pin === null || release.current)
     if (!unreadable || installedCurrent) {
@@ -322,7 +336,11 @@ export class ManagedRuntimeInstallation {
 
   private async reclaim(): Promise<void> {
     const pin = this.runtime.pin()
-    const { release, unreadable } = resolveInstalledRuntimeRelease(this.root, pin)
+    const { release, unreadable } = resolveInstalledRuntimeRelease(
+      this.root,
+      pin,
+      this.runtime.accepts
+    )
     if (!unreadable || (release && (pin === null || release.current))) {
       this.deps.onRelease?.(release?.folder ?? null)
     }

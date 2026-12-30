@@ -19,10 +19,13 @@ import type { UpdateInstallMode } from './lifecycle/updater-state'
 import { setDesktopReportUpdateStatus } from '../orca-profiles/cloud-auth/desktop-client-report'
 import { registerUpdaterService } from './updater-service-slot'
 
+import { publicFeed, setupLumaUpdate } from './luma-update'
+
 const updater = new UpdaterSetup()
+let lumako: ReturnType<typeof setupLumaUpdate> | undefined
 setDesktopReportUpdateStatus(() => updater.getUpdateStatus())
 registerUpdaterService({
-  getUpdateStatus: () => updater.getUpdateStatus(),
+  getUpdateStatus,
   isQuittingForUpdate: () => updater.isQuittingForUpdate(),
   isNativeUpdateInstallUnderWay: () => updater.isNativeUpdateInstallUnderWay(),
   applyTeamPolicyBeforeQuit: () => updater.applyTeamPolicyBeforeQuit(),
@@ -34,7 +37,7 @@ export function resolveUpdateInstallMode(isServeMode: boolean): UpdateInstallMod
 }
 
 export function getUpdateStatus(): UpdateStatus {
-  return updater.getUpdateStatus()
+  return lumako?.status() ?? updater.getUpdateStatus()
 }
 
 export function getRemoteServerUpdateSupport(): RemoteServerUpdateSupport {
@@ -64,22 +67,26 @@ export function installRemoteServerUpdate(
 }
 
 export function checkForUpdates(): void {
-  updater.checkForUpdates()
+  if (lumako) void lumako.check()
+  else if (!process.env.LUMA_MODE) updater.checkForUpdates()
 }
 
 export function checkForUpdatesFromMenu(options?: UpdateCheckOptions): void {
-  updater.checkForUpdatesFromMenu(options)
+  if (lumako) void lumako.check()
+  else if (!process.env.LUMA_MODE) updater.checkForUpdatesFromMenu(options)
 }
 
 export function applyAutomaticUpdatesSetting(): void {
-  updater.applyAutomaticUpdatesSetting()
+  if (!process.env.LUMA_MODE) updater.applyAutomaticUpdatesSetting()
 }
 
 export function downloadUpdate(): void {
-  updater.downloadUpdate()
+  if (lumako) void lumako.download()
+  else if (!process.env.LUMA_MODE) updater.downloadUpdate()
 }
 
 export function quitAndInstall(): QuitAndInstallAdmission {
+  if (process.env.LUMA_MODE) return lumako?.install() ?? { accepted: false, reason: 'unsupported-install' }
   return updater.quitAndInstall('manual')
 }
 
@@ -130,5 +137,7 @@ export function setupAutoUpdater(
   mainWindow: BrowserWindow | null,
   opts?: UpdaterSetupOptions
 ): void {
-  updater.setupAutoUpdater(mainWindow, opts)
+  if (!process.env.LUMA_MODE) return updater.setupAutoUpdater(mainWindow, opts)
+  const url = publicFeed(process.env.LUMA_MODE, process.env.LUMA_BIN)
+  if (url && process.platform === 'win32') lumako ??= setupLumaUpdate(url, mainWindow, opts)
 }

@@ -267,6 +267,9 @@ export function validateCommandAndFlags(specs: CommandSpec[], parsed: ParsedArgs
     if (GLOBAL_VALUE_FLAGS.has(flag) && (typeof value !== 'string' || value.length === 0)) {
       throw new RuntimeClientError('invalid_argument', `Flag --${flag} requires a value.`)
     }
+    if (spec.ignoredFlags?.includes(flag)) {
+      continue
+    }
     if (!isGlobalFlag && !spec.allowedFlags.includes(flag) && !(flag === 'page' && pageAllowed)) {
       throw new RuntimeClientError(
         'invalid_argument',

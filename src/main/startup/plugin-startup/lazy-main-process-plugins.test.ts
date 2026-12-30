@@ -814,4 +814,25 @@ describe('lazy main-process plugin startup invariants', () => {
     expect(result).toEqual({ enabled: true, plugins: [] })
     core.stopLazyPluginWatchers?.()
   })
+
+  it('defers startup plugin initialization when deferStartup is provided while still allowing on-demand init', async () => {
+    const core = createTestCore()
+    const store = createTestStore({ pluginSystemEnabled: true })
+    const deferred: (() => void)[] = []
+    mocks.initializeMainProcessPlugins.mockImplementationOnce(async (c) => {
+      c.pluginService = createStubPluginService()
+    })
+
+    await setupMainProcessPlugins(core, store, {
+      deferStartup: (task) => deferred.push(task)
+    })
+    expect(mocks.initializeMainProcessPlugins).not.toHaveBeenCalled()
+    expect(deferred).toHaveLength(1)
+
+    deferred[0]!()
+    await vi.waitFor(() => {
+      expect(mocks.initializeMainProcessPlugins).toHaveBeenCalledTimes(1)
+    })
+    core.stopLazyPluginWatchers?.()
+  })
 })

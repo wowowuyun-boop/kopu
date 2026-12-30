@@ -191,7 +191,7 @@ function readRegExePathsAsync(
 
 export function readPersistedWindowsPathSegments(options: ReadWindowsPathOptions = {}): string[] {
   const platform = options.platform ?? process.platform
-  if (platform !== 'win32') {
+  if (process.env.LUMA_MODE || platform !== 'win32') {
     return []
   }
 
@@ -245,7 +245,7 @@ export async function readPersistedWindowsPathSegmentsAsync(
   options: ReadWindowsPathOptions = {}
 ): Promise<string[]> {
   const platform = options.platform ?? process.platform
-  if (platform !== 'win32') {
+  if (process.env.LUMA_MODE || platform !== 'win32') {
     return []
   }
 
@@ -322,7 +322,7 @@ export function mergePersistedWindowsPath(
   options: ReadWindowsPathOptions = {}
 ): void {
   const platform = options.platform ?? process.platform
-  if (platform !== 'win32') {
+  if (process.env.LUMA_MODE || platform !== 'win32') {
     return
   }
 
@@ -336,10 +336,11 @@ export async function mergePersistedWindowsPathAsync(
   options: ReadWindowsPathOptions = {}
 ): Promise<void> {
   const platform = options.platform ?? process.platform
-  if (platform !== 'win32') {
+  if (process.env.LUMA_MODE || platform !== 'win32') {
     return
   }
   const sourceEnv = options.env ?? process.env
   const persistedSegments = await readPersistedWindowsPathSegmentsAsync(options)
   mergeWindowsPathSegments(env, persistedSegments, platform, sourceEnv)
 }
+

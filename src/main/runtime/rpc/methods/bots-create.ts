@@ -1,9 +1,11 @@
 // `bots.create`: the owner's New bot, in Orca (desktop or phone). A bot only proposes one
 // (`bots.createOffer`); creating from its card records the new bot against that card.
+import { join } from 'node:path'
 import { BotCreate } from '../../../../shared/rpc-contract/bots-params'
 import { botFirstKickoff } from '../../../../shared/bots/bot-import'
 import { botMadeForWorkspacesKickoff } from '../../../../shared/bots/bot-made-for-workspaces'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
+import { dshAnswers } from '../../../luma/luma-model-services'
 import { ownerOnly } from './bots-caller-gates'
 import { createBotFromShare } from '../../../bots/sharing/bot-share-create'
 import { botTemplateCreation, createBotFromTemplate } from '../../../bots/bot-template-create'
@@ -61,6 +63,12 @@ export const BOT_CREATE_METHOD = defineMethod({
     }
     // Made in Hand to bot: its first turn is the hand-over, once the workspace is under its home.
     if (takingOver) {
+      return { bot }
+    }
+    // Kopu: a DSH chat keeps the model it began with, so one begun before any is connected never answers. It says
+    // hello once there is one (`bots.kickoff.retry`).
+    const root = process.env.LUMA_ROOT
+    if (root && bot.agent === 'dsh' && !(await dshAnswers(join(root, 'home')).catch(() => true))) {
       return { bot }
     }
     // The bot speaks first: its first-run rules turn this into a greeting. Made for workspaces, it then

@@ -13,7 +13,10 @@ import type { AgentSessionExecutionOptions } from '../../../../shared/agent-sess
 
 /** A different Codex control needs a new turn: steer has no choice parameters. */
 export async function waitsForCodexTurnOptions(
-  record: Pick<AgentSessionRecord, 'provider' | 'sessionId' | 'providerSwitchedAtFence'> | null,
+  record: Pick<
+    AgentSessionRecord,
+    'provider' | 'sessionId' | 'providerSwitchedAtFence' | 'options'
+  > | null,
   journal: { reads: Pick<AgentSessionJournalReads, 'messageOptions'> },
   next: AgentJournalSubmission,
   child: StructuredAgentSessionProviderChild,
@@ -78,9 +81,11 @@ export function codexChoicesDifferFromOpeningSends(
   opening: readonly AgentJournalSubmission[]
 ): boolean {
   const choices = codexMessageInputOptions(options ?? {})
+  // The saved options can change after an opener left, so they do not say what it runs on.
+  const switched = { providerSwitchedAtFence: record?.providerSwitchedAtFence }
   return opening.some((submission) => {
     const opener = codexMessageInputOptions(
-      effectiveHandoverExecutionOptions(record, submission) ?? {}
+      effectiveHandoverExecutionOptions(switched, submission) ?? {}
     )
     return CODEX_MESSAGE_CONTROL_KEYS.some((key) => choices[key] !== opener[key])
   })

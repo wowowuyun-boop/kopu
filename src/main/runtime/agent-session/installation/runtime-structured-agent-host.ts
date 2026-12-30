@@ -44,6 +44,7 @@ import type { AutomaticAccountSwitchProvider } from '../../../../shared/settings
 import { continuesAfterUsageLimit } from '../../../../shared/native-chat/settings/native-chat-usage-limit-auto-continue'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { AccountSwitchSettings } from '../../../providers/accounts/automatic-account-switch'
+import { modelChangedSince } from '../../../luma/luma-model-changes'
 import { createSupersededRunCheck } from '../../../native-chat/agent-session-wire/recovery/superseded-scheduled-automation-sessions'
 import type { AutomaticSwitchProvider } from '../../../providers/accounts/automatic-switch-adapter'
 import { AutomaticPaneMover } from '../../session-lifecycle/projection/automatic-pane-move'
@@ -253,6 +254,7 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
   /** Read the setting live so turning it off stops every pending automatic continuation. */
   protected usageLimitAutoContinueHostDeps(): StructuredAgentSessionHostDeps['usageLimitAutoContinue'] {
     const rt = this.getAutomaticSwitchRuntime()
+    const replaced = createSupersededRunCheck(() => this.store?.getAutomationRunsSnapshot?.())
     return {
       ...usageLimitAutoContinueSwitchDeps(
         () => this.requireStore().getSettings(),
@@ -263,7 +265,8 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
       isAccountSwitchingEnabled: () => true,
       subscribe: (changed) => this.requireStore().onSettingsChanged?.(changed) ?? (() => {}),
       isWorkspaceAsleep: this.isWorktreeTerminalSleepHeld.bind(this),
-      isSupersededRun: createSupersededRunCheck(() => this.store?.getAutomationRunsSnapshot?.()),
+      isSupersededRun: (id, stoppedAt, mode) =>
+        replaced(id, stoppedAt, mode) || modelChangedSince(id, stoppedAt),
       automaticSwitchAdapters: rt.adapters,
       ...rt.accountSources
     }

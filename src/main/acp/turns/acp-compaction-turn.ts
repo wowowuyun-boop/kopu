@@ -5,6 +5,7 @@ import type {
   AgentSessionContextUsage,
   AgentSessionContextUsed
 } from '../../../shared/agent-session/conversation-context/agent-session-context-usage'
+import { NATIVE_CHAT_COMPACTING_ACTIVITY } from '../../../shared/native-chat/transcript/turns/native-chat-turn-status'
 import { providerDiagnostic } from '../../../shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureWords } from '../../../shared/agent-session/failures/agent-session-failure-words'
 import {
@@ -42,6 +43,16 @@ export type AcpCompactionFrame = {
   failure?: Pick<AcpTurnEnding, 'stopReason' | 'failureDetail' | 'usageLimit'>
   end?: Omit<AcpTurnEnding, 'at' | 'notSignedIn'>
   usage?: AgentSessionContextUsage
+}
+
+/** Compaction the agent began by itself inside a turn, shown while it runs; /compact has a turn of its own. */
+export function acpOwnCompaction(
+  update: SessionUpdate,
+  dialect: Pick<AcpDialect, 'compactionUpdate'>
+): ProviderTimelineEvent[] {
+  const report = dialect.compactionUpdate?.(update)
+  const text = report?.status === 'in_progress' ? NATIVE_CHAT_COMPACTING_ACTIVITY : null
+  return report ? [{ type: 'activity', text }] : []
 }
 
 /** Returns true when the update belongs to the compaction. */

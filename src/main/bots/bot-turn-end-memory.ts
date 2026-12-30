@@ -1,6 +1,9 @@
 // A bot chat's turn end: tags MEMORY.md's new lines, receipts the turn's own committed writes, and
 // records what of SOUL.md, MEMORY.md and memory/ the chat's next turn already knows.
 import { join } from 'node:path'
+import { ALONE_LABEL } from '../luma/luma-private'
+import { heardAlone } from '../luma/luma-remember'
+import { withoutRestated } from '../luma/luma-restated'
 import type { AgentSessionBotContextKeys } from '../../shared/agent-session/lifecycle/agent-session-record'
 import { toolCallHasSideEffects } from '../../shared/agent-session/requests/tool-call-side-effects'
 import type {
@@ -183,7 +186,15 @@ export function endBotTurnMemory(
         const from = receiptAtStart?.version ?? entry.memoryRecord
         const guard = await readdGuard(fs, entry, record, turn)
         const keepOut = recorded === null ? undefined : turnEndKeepOut(record, entry, from, guard)
-        const tagged = await tagBotMemoryFile(fs, entry.folder, before, label, keepOut)
+        const tagged = await tagBotMemoryFile(
+          fs,
+          entry.folder,
+          process.env.LUMA_ROOT && windowEdited
+            ? withoutRestated(before, (await fs.readText(join(entry.folder, 'MEMORY.md'))) ?? before)
+            : before,
+          process.env.LUMA_ROOT && heardAlone(sessionId) ? async () => ALONE_LABEL : label,
+          keepOut
+        )
         await writeBotTurnMemoryReceipt(
           {
             botId: entry.botId,

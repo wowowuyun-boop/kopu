@@ -15,6 +15,7 @@ import {
   isSpawnableCommand,
   isWindowsExtensionlessPath
 } from './executable-names'
+import { onlyOnPath } from '../../luma/path-only-programs'
 
 export { getExecutableNames, isSpawnableCommand, isWindowsExtensionlessPath }
 
@@ -63,47 +64,12 @@ export function pathEnvRelativeTo(
   if (pathEnv === undefined) {
     return undefined
   }
-  if (platform === 'win32') {
-    return splitPath(pathEnv, platform, ';')
-      .map((entry) => (win32.isAbsolute(entry) ? entry : win32.resolve(cwd, entry)))
-      .join(';')
-  }
-  return pathEnv
-    .split(':')
-    .map((entry) => (posix.isAbsolute(entry) ? entry : posix.resolve(cwd, entry)))
-    .join(':')
-}
-
-/** Whether a command line may name files relative to where it runs: a relative command, or any
- *  user-configured argument (no rule can tell `settings.json` or `--env-file=work env` from a
- *  word), so it may mean something else from another working directory. */
-function invocationDependsOnCwd(command: string, userArgs: readonly string[]): boolean {
-  return userArgs.length > 0 || (!isAbsolute(command) && /[\\/]/.test(command))
-}
-
-/** Where a catalog listing runs: `listIn`, unless the command line may mean something else
- *  outside the chat's `launchDirectory`. */
-export function catalogListingDirectory(
-  command: string,
-  userArgs: readonly string[],
-  listIn: string | undefined,
-  launchDirectory: string | undefined
-): string | undefined {
-  return listIn &&
-    launchDirectory &&
-    launchDirectory !== listIn &&
-    invocationDependsOnCwd(command, userArgs)
-    ? launchDirectory
-    : listIn
-}
-
-/** The environment for a child that runs elsewhere but must find what it would from `cwd`. */
-export function envWithPathRelativeTo<T extends Record<string, string | undefined>>(
-  env: T,
-  cwd: string
-): T {
-  const key = env.PATH !== undefined ? 'PATH' : env.Path !== undefined ? 'Path' : null
-  return key ? { ...env, [key]: pathEnvRelativeTo(env[key], cwd) } : env
+  const windows = platform === 'win32'
+  const path = windows ? win32 : posix
+  const entries = windows ? splitPath(pathEnv, platform) : pathEnv.split(':')
+  return entries
+    .map((entry) => (path.isAbsolute(entry) ? entry : path.resolve(cwd, entry)))
+    .join(path.delimiter)
 }
 
 function* firstRunnable(
@@ -170,6 +136,7 @@ export function* cliCommandLookup(
   const allow = options.installDirAllowed
   return (
     (yield* firstRunnable(platform, splitPath(pathEnv, platform), names)) ??
+    (onlyOnPath(commandName) ? commandName : null) ??
     (yield* firstRunnable(
       platform,
       (yield* cliInstallDirectories(platform, home)).filter(allow ?? (() => true)),
@@ -263,6 +230,7 @@ export function* cliCommandsLookup(
       : yield* firstRunnable(platform, pathDirectories, executableNames)
     const installCandidate =
       pathCandidate ??
+      (onlyOnPath(commandName) ? commandName : null) ??
       (yield* firstRunnable(platform, installDirectories, executableNames)) ??
       (yield* firstCodexAppFallback(
         commandName,

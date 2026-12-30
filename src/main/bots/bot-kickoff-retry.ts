@@ -74,13 +74,22 @@ export async function retryBotKickoff(
   },
   asked = false
 ): Promise<boolean> {
-  if (!bot.firstRun || !bot.chatSessionId || retrying.has(bot.id)) {
+  // Kopu: a Bot made before any model was connected has had no kickoff yet, and says hello once asked.
+  const unsent = asked && Boolean(process.env.LUMA_ROOT)
+  if (!bot.firstRun || (!bot.chatSessionId && !unsent) || retrying.has(bot.id)) {
     return false
   }
   retrying.add(bot.id)
   try {
     const kickoff = botFirstKickoff(bot)
-    const sends = await deps.fingerprints(bot.chatSessionId)
+    const sends = bot.chatSessionId ? await deps.fingerprints(bot.chatSessionId) : []
+    if (unsent && sends.length === 0) {
+      await deps.send(bot.id)
+      return true
+    }
+    if (!bot.chatSessionId) {
+      return false
+    }
     const fingerprint = botKickoffFingerprint(bot.chatSessionId, kickoff)
     // Asked, the owner's own sends are read too: one that never reached the agent leaves it unset.
     if (

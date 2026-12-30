@@ -112,7 +112,7 @@ export function NativeChatAssistantMessageRow({
           savedRevision={message.journalRevision}
           content={shownWords}
           variant="document"
-          className="text-sm"
+          className={isSystem ? "text-sm" : "luma-answer text-sm"}
           renderCodeBlock={isSystem ? NativeChatPlainCodeBlock : NativeChatCodeBlock}
           linkifyFilePaths
           {...(isSystem ? {} : NATIVE_CHAT_QUOTE_SOURCE_PROPS)}

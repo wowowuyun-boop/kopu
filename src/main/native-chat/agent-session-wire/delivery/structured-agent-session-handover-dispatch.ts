@@ -1,4 +1,7 @@
-import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
+import {
+  readAgentSessionExecutionOptions,
+  type AgentSessionExecutionOptions
+} from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import {
   isExternalStagedTarget,
   isStructuredAgentSessionTargetSelection
@@ -160,7 +163,10 @@ export function cancelledDispatch(
 }
 
 export function effectiveHandoverExecutionOptions(
-  record: { providerSwitchedAtFence?: number } | null | undefined,
+  record:
+    | { providerSwitchedAtFence?: number; options?: Readonly<Record<string, string>> }
+    | null
+    | undefined,
   submission: { fence: number; targetSelection?: unknown; options?: AgentSessionExecutionOptions }
 ): AgentSessionExecutionOptions | undefined {
   const switched =
@@ -169,7 +175,13 @@ export function effectiveHandoverExecutionOptions(
   const ext =
     isStructuredAgentSessionTargetSelection(submission.targetSelection) &&
     isExternalStagedTarget(submission.targetSelection)
-  return switched && (!submission.targetSelection || ext) ? undefined : submission.options
+  // The switch saved its own choices; an agent told of its model only as it is sent to needs them here.
+  if (!switched || (submission.targetSelection && !ext)) {
+    return submission.options
+  }
+  return record.options && Object.keys(record.options).length > 0
+    ? (readAgentSessionExecutionOptions(record.options) ?? undefined)
+    : undefined
 }
 
 /** Run pre-dispatch baseline capture/restore-fence wait; fail closed with a rejected outcome on fence timeout. */

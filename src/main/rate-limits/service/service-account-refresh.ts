@@ -255,6 +255,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceCur
   }): Promise<CodexRateLimitResetResult> {
     const codexTarget = normalizeCodexAccountSelectionTarget(options.target)
     const codexHomePath = options.codexHomePath
+    const codexGeneration = this.codexFetchGeneration
     const scopedStateBeforeReset = await this.getState()
     const missingWslCodexHome = codexHomePath
       ? null
@@ -276,7 +277,8 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceCur
         codexTarget,
         codexHomePath,
         scopedStateBeforeReset,
-        outcome
+        outcome,
+        codexGeneration
       )
       return { outcome, state }
     } catch (error) {

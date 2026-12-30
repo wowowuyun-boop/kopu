@@ -265,6 +265,7 @@ export const electronViteConfig: UserConfig = {
       ...DARK_BUILD_DEFINES
     },
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: {
         ...markdownParserAliases,
         // Pin the browser-safe UMD entry so an unpatched package.json cannot bundle lib/addon-ligatures.mjs (which imports node:diagnostics_channel).
@@ -314,6 +315,7 @@ export const electronViteConfig: UserConfig = {
           index: resolve('src/renderer/index.html'),
           popout: resolve('src/renderer/popout.html'),
           space: resolve('src/renderer/space.html'),
+          opening: resolve('src/renderer/opening.html'),
           web: resolve('src/renderer/web-index.html')
         }
       }

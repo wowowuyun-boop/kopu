@@ -172,6 +172,45 @@ describe('prepareForLaunch unsaved native login handling', () => {
     )
   })
 
+  it('keeps the selected account and leaves external native writes in place when an untracked process refreshes another saved account', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const h = harness(credential('a', 1))
+    const a = (await h.service.addCurrentAccount()).activeAccountId!
+    h.setNative(credential('b', 2))
+    const b = (await h.service.addCurrentAccount()).activeAccountId!
+    await h.service.selectAccount(b)
+    vi.mocked(h.backend.write).mockClear()
+
+    const refreshedA = refreshedWithoutIdToken(3, 'refresh-1', 'a@example.invalid')
+    h.setNative(refreshedA)
+    await expect(h.service.prepareForLaunch({ mayPrompt: false })).rejects.toThrow(
+      'native Antigravity account changed'
+    )
+    expect(h.backend.write).not.toHaveBeenCalled()
+    expect(h.getNative()).toBe(refreshedA)
+    expect(h.getVault().selectedAccountId).toBe(b)
+    expect(warn).toHaveBeenCalledWith(
+      '[antigravity] launch native account mismatch:',
+      expect.objectContaining({
+        selected: 'b@example.invalid',
+        native: 'a@example.invalid',
+        savedMatches: 1,
+        outcome: 'kept-selection-external-native'
+      })
+    )
+
+    warn.mockClear()
+    await expect(h.service.prepareForLaunch({ mayPrompt: false, quiet: true })).resolves.toBeNull()
+    expect(h.backend.write).not.toHaveBeenCalled()
+    expect(h.getNative()).toBe(refreshedA)
+    expect(h.getVault().selectedAccountId).toBe(b)
+
+    h.setDriftingAccounts([a])
+    expect(await h.service.prepareForLaunch({ mayPrompt: false })).toBe(b)
+    expect(h.getNative()).toBe(h.getVault().accounts.find((entry) => entry.id === b)?.credentials)
+    expect(h.getVault().selectedAccountId).toBe(b)
+  })
+
   it('preserves existing vault and native login if auto-save fails mid-write', async () => {
     const h = harness(credential('a', 1))
     const a = (await h.service.addCurrentAccount()).activeAccountId!
@@ -268,7 +307,7 @@ describe('prepareForLaunch unsaved native login handling', () => {
     expect(h.backend.read).toHaveBeenCalledTimes(1)
   })
 
-  it('adopts external saved switches, skips quiet restores, and preserves state on failure or lookup change', async () => {
+  it('leaves an external saved switch in place without following it, and skips quiet restores', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const credB = credential('b', 2)
     const addAB = async (opts?: { keychain?: boolean }) => {
@@ -286,22 +325,53 @@ describe('prepareForLaunch unsaved native login handling', () => {
       x.getNative(),
       x.getVault().selectedAccountId
     ]
-    const [h, a, b] = await addAB({ keychain: true })
+    const [h, a] = await addAB({ keychain: true })
     expect((await h.service.listAccounts()).restoresSelectionAtLaunch).toBe(true)
     expect((await h.service.readCurrentAccount()).restoresSelectionAtLaunch).toBeUndefined()
-    expect(await h.service.prepareForLaunch({ mayPrompt: false })).toBe(b)
-    expect(snap(h)).toEqual([0, credB, b])
-    vi.mocked(h.backend.read).mockClear()
-    const lr = { signInHoldsLogin: () => false, mayHaveDrifted: () => false }
-    const again = new AntigravityAccountService(h.store, h.backend, Date.now, lr)
-    expect(await again.prepareForLaunch({ mayPrompt: false })).toBe(b)
-    expect(h.backend.read).not.toHaveBeenCalled()
+    await expect(h.service.prepareForLaunch({ mayPrompt: false })).rejects.toThrow(
+      'native Antigravity account changed'
+    )
+    expect(snap(h)).toEqual([0, credB, a])
     await h.service.selectAccount(a)
     expect(h.getNative()).toBe(credential('a', 1))
     const [f, fa] = await addAB()
     expect(await f.service.prepareForLaunch({ mayPrompt: false, quiet: true })).toBeNull()
-    vi.mocked(f.store.write).mockRejectedValueOnce(new Error('save-fail'))
-    await expect(f.service.prepareForLaunch()).rejects.toThrow('save-fail')
     expect(snap(f)).toEqual([0, credB, fa])
+  })
+
+  it('restores the selected account instead of re-saving a removed login written back before launch', async () => {
+    const h = harness(credential('a', 1))
+    const a = (await h.service.addCurrentAccount()).activeAccountId!
+    const credB = credential('b', 2)
+    h.setNative(credB)
+    const b = (await h.service.addCurrentAccount()).activeAccountId!
+    await h.service.selectAccount(b)
+    await h.service.removeAccount(a)
+    expect(h.getVault().accounts.map((entry) => entry.id)).toEqual([b])
+
+    // Lingering agy process writes removed account A (even refreshed without id_token) back to native storage.
+    const removedA = refreshedWithoutIdToken(3, 'refresh-1', 'a@example.invalid')
+    h.setNative(removedA)
+    vi.mocked(h.backend.write).mockClear()
+    // Quiet background exit must keep main's quiet guard and never write the native login.
+    await expect(h.service.prepareForLaunch({ mayPrompt: false, quiet: true })).rejects.toThrow(
+      'native Antigravity account changed'
+    )
+    expect(h.backend.write).not.toHaveBeenCalled()
+    expect(h.getNative()).toBe(removedA)
+
+    // Only a real launch restores the selected account B instead of re-saving A.
+    expect(await h.service.prepareForLaunch()).toBe(b)
+    expect(h.getNative()).toBe(credB)
+    expect(h.getVault().selectedAccountId).toBe(b)
+    expect(h.getVault().accounts.map((entry) => entry.id)).toEqual([b])
+
+    // A genuinely new unsaved account C is still auto-saved as before.
+    const credC = credential('c', 4)
+    h.setNative(credC)
+    const launchedC = await h.service.prepareForLaunch()
+    expect(launchedC).toBeTruthy()
+    expect(launchedC).not.toBe(b)
+    expect(h.getVault().accounts).toHaveLength(2)
   })
 })

@@ -1,5 +1,6 @@
 import type { AgentSessionPromptResponse } from '../../../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { CodexAppServerConnection } from '../../app-server/codex-app-server-connection-types'
+import { lumaCodexAnswered } from '../../../luma/luma-codex-guard'
 import { CODEX_PROMPT_MAX_ANSWER_BYTES } from './codex-prompt-registry-bounds'
 import {
   CODEX_MCP_ELICITATION_METHOD,
@@ -145,6 +146,9 @@ export function answerCodexPrompt(
   registry.forget(prompt)
   if (!connection.respond(prompt.requestId, reply)) {
     throw new Error(`codex app-server could not take the answer to ${claim.itemId}`)
+  }
+  if (prepared.kind === 'decision') {
+    lumaCodexAnswered(prompt.codexItemId, prepared.decision)
   }
   return true
 }

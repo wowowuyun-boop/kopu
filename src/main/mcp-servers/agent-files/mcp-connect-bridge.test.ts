@@ -377,6 +377,8 @@ describe('HttpBridge shutdown invariants', () => {
 
         const reply2 = await replies.get(2)!.promise
         expect('error' in reply2).toBe(true)
+        // Closed once ending its session on the server has had its time.
+        await vi.advanceTimersByTimeAsync(50)
         expect(secondClosed).toBeGreaterThanOrEqual(1)
 
         await clientSide.send({ jsonrpc: '2.0', id: 3, method: 'tools/list' })

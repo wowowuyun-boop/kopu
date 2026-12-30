@@ -53,6 +53,7 @@ import { BOT_CHATS_CLOSE_METHOD } from './bots-chats-close'
 import { botShareScopeOf } from '../../../bots/team-share/bot-share-chats'
 import { defineMethod, InvalidArgumentError, notShared } from '../core'
 import type { OrcaRuntimeService } from '../../orca-runtime'
+import { lineInsteadOfMail } from '../../../luma/luma-last-said'
 import {
   isBotBackgroundRun,
   type BotBackgroundRuns
@@ -249,13 +250,14 @@ export function botChatRecordRow(
   }
   const id = rootOf(record.sessionId)
   const turn = record.lastTurn
+  const instead = lineInsteadOfMail(record)
   const homeOf = homeRoots.get(id)
   return {
     id,
     title: record.conversationName ?? null,
-    lastActivityAt: turn?.at ?? record.updatedAt,
-    lastAsked: turn?.prompt ?? null,
-    lastSaid: turn?.reply ?? null,
+    lastActivityAt: instead?.at ?? turn?.at ?? record.updatedAt,
+    lastAsked: instead ? instead.asked : (turn?.prompt ?? null),
+    lastSaid: instead ? instead.said : (turn?.reply ?? null),
     home: homeOf !== undefined,
     ...(homeOf ? { homeOf } : {})
   }

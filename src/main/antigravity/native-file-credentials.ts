@@ -4,7 +4,10 @@ import { dirname, resolve } from 'node:path'
 import { errnoCodeOrUnknown } from '../../shared/errors/errno-code'
 import { inCredentialFileOrder } from '../credentials/credential-file-io'
 import { writeCredentialFileAtomic } from '../credentials/integration-credential-file'
-import { readPrivateWindowsCredentialFile } from '../../shared/secure-storage/windows-credential-file-io'
+import {
+  hardenWindowsCredentialPath,
+  readPrivateWindowsCredentialFile
+} from '../../shared/secure-storage/windows-credential-file-io'
 import { parseAntigravityNativeCredential } from './native-credential-codec'
 import type { AntigravityCredentialBackend } from './native-account-service'
 import {
@@ -165,7 +168,17 @@ async function readPrivatePosixCredentialFile(path: string): Promise<string | nu
 export async function readAntigravityCredentialFile(path: string): Promise<string | null> {
   try {
     if (process.platform === 'win32') {
-      const raw = await readPrivateWindowsCredentialFile(path, MAX_ANTIGRAVITY_CREDENTIAL_BYTES)
+      const read = () => readPrivateWindowsCredentialFile(path, MAX_ANTIGRAVITY_CREDENTIAL_BYTES)
+      const raw = await read().catch(async (error: unknown) => {
+        if (!process.env.LUMA_ROOT) {
+          throw error
+        }
+        // agy's file takes its folder's rules, which the Codex sandbox may have opened to its own
+        // users. Kopu's own copy of agy's folder is made private once; new logins inherit that.
+        await hardenWindowsCredentialPath(dirname(path), true)
+        await hardenWindowsCredentialPath(path, false)
+        return read()
+      })
       return raw?.length ? decodeUtf8CredentialBytes(raw) : null
     }
     return await readPrivatePosixCredentialFile(path)

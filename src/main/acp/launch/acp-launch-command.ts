@@ -27,11 +27,18 @@ import {
   readGuestWindowsDriveMountsAsync,
   withoutWindowsDriveMountDirs
 } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
+import {
+  installedManagedAgentCommand,
+  isManagedAgentCli,
+  launchReleasesPending,
+  managedAgentCli
+} from '../../managed-agent-cli/managed-agent-cli-registry'
 import { STRUCTURED_CHILD_ENV_TO_DELETE } from '../../runtime/agent-session/environment/structured-session-child-env'
 import {
   inheritWindowsDiscoveryPath,
   readWindowsDiscoveryPath
 } from '../../pty/environment/windows-app-path'
+import { testedUserProgramByCommand } from '../../luma/luma-user-programs'
 import type {
   AcpHostBackendInput,
   AcpHostBackendSettings,
@@ -221,6 +228,12 @@ export async function findHostProgram(
   const isWslGuest =
     options?.isWslGuest ?? (guestMounts.length > 0 || (await isWslGuestProcessAsync(env)))
   const resolve = options?.resolveCommand ?? resolveCliCommandAsync
+  if (!options?.resolveCommand) {
+    const tested = testedUserProgramByCommand(command)
+    if (tested) {
+      return tested
+    }
+  }
   const resolved = await resolve(command, {
     pathEnv: stripWslDriveMountDirs(combinedPath, guestMounts, isWslGuest),
     ...(homePath ? { homePath } : {})
@@ -236,6 +249,25 @@ export async function findHostProgram(
 
 /** `startsProgram`: someone is using the agent, so answering may start its program. */
 export type AcpHostQuestion = { startsProgram?: boolean; inherited?: NodeJS.ProcessEnv }
+
+/** Luma: the copy fetched for `agent`. The list of them is read only after the first window is up, so until then the
+ *  disk is asked: a sign-in looked for that early would otherwise stay unknown. */
+async function fetchedCommand(agent: string, dataDirectory: string): Promise<string | null> {
+  if (!isManagedAgentCli(agent)) {
+    return null
+  }
+  const listed = installedManagedAgentCommand(agent)
+  if (listed || !launchReleasesPending()) {
+    return listed
+  }
+  const { runtime, executable } = managedAgentCli(agent)
+  const { release } = await resolveInstalledRuntimeReleaseAsync(
+    runtime.root(dataDirectory),
+    null,
+    runtime.accepts
+  )
+  return release ? executable(release.folder) : null
+}
 
 /** What the host backend weighs for a new chat; its command is bare when nothing resolves. */
 export async function acpHostBackendInput(
@@ -285,7 +317,8 @@ export async function acpHostBackendInput(
       env,
       backend.spec.installDirectories({ env, homePath })
     )
-    resolvedCommand = found ?? command
+    // Luma: the user's own program wins; the copy fetched for them serves a computer that has none.
+    resolvedCommand = found ?? (await fetchedCommand(spec.agent, stateDirectory)) ?? command
   }
   return {
     command: resolvedCommand,

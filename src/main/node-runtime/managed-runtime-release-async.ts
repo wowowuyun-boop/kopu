@@ -7,6 +7,7 @@ import {
   RUNTIME_RELEASE_RECEIPT,
   runtimeReleaseId,
   type InstalledRuntimeReleases,
+  type ManagedRuntime,
   type ManagedRuntimePin
 } from './managed-runtime-release'
 
@@ -79,7 +80,8 @@ async function readReleaseAsync(folder: string, version: string): Promise<Releas
 
 export async function resolveInstalledRuntimeReleaseAsync(
   root: string,
-  pin: ManagedRuntimePin | null
+  pin: ManagedRuntimePin | null,
+  accepts: ManagedRuntime['accepts'] = () => true
 ): Promise<InstalledRuntimeReleases> {
   let names: string[]
   try {
@@ -93,7 +95,7 @@ export async function resolveInstalledRuntimeReleaseAsync(
       .map(async (name) => ({ name, read: await readReleaseAsync(join(root, name), name) }))
   )
   const releases = reads.flatMap(({ name, read }) =>
-    typeof read === 'object' ? [{ name, releaseId: read.releaseId }] : []
+    typeof read === 'object' && accepts(name) ? [{ name, releaseId: read.releaseId }] : []
   )
   const pinned = releases.find(
     (release) => release.name === pin?.version && release.releaseId === runtimeReleaseId(pin)

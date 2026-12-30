@@ -1,0 +1,84 @@
+/* 定时页的改时间，和「动态」里等额度恢复的那一件。颜色字号都用 theme.css 的名字。 */
+.lm-today-wait {
+  flex-wrap: wrap;
+  gap: 6px 11px;
+}
+.lm-today-wait:hover {
+  opacity: 1;
+}
+.lm-today-wait-open {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  transition: opacity 140ms;
+}
+.lm-today-wait-open:hover {
+  opacity: 0.82;
+}
+.lm-today-wait .lm-today-text small {
+  white-space: normal;
+}
+.lm-today-wait-acts {
+  display: flex;
+  gap: 6px;
+  padding-left: 31px;
+}
+.lm-today-wait-acts > button {
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: var(--lm-fs-s);
+  font-weight: var(--lm-w-b);
+  line-height: 20px;
+  color: var(--lm-text2);
+  transition: background-color 140ms, color 140ms;
+}
+.lm-today-wait-acts > button:hover {
+  background: var(--lm-hover);
+  color: var(--lm-ink);
+}
+.lm-today-wait-acts > button:disabled {
+  opacity: 0.5;
+}
+.lm-set-row small[data-bad] {
+  color: var(--lm-bad);
+}
+.lm-timer {
+  border-bottom: 1px solid var(--lm-line);
+}
+.lm-timer:last-child {
+  border-bottom: 0;
+}
+.lm-timer > .lm-set-row {
+  border-bottom: 0;
+}
+.lm-timer-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 14px 52px;
+}
+.lm-timer-edit > .lm-time {
+  height: 36px;
+}
+.lm-timer-edit > button[type='submit'],
+.lm-timer-edit > button[type='button']:not(.lm-picked) {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--lm-r-ctl);
+  font-size: var(--lm-fs-m);
+}
+.lm-timer-edit > button[type='submit'] {
+  background: var(--lm-act);
+  color: var(--lm-on-act);
+}
+.lm-timer-edit > button[type='submit']:disabled {
+  opacity: 0.4;
+}
+.lm-timer-edit > p {
+  flex-basis: 100%;
+  font-size: var(--lm-fs-s);
+  color: var(--lm-bad);
+}

@@ -2,7 +2,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 // Bringing a bot over from another app: the new bot reads the old one's files itself in its first turn
 // (no per-app parser), guided by the orca-cli `bot-import` reference.
 import * as z from 'zod'
-import { BOT_CREATED_KICKOFF } from '../bot-created-kickoff'
+import { BOT_CREATED_KICKOFF, KOPU_GREETING_KICKOFF } from '../bot-created-kickoff'
 import { type BotSharedFrom, botShareKickoff } from './bot-shared-from'
 import { botTemplate, botTemplateKickoff } from './bot-templates'
 import { getRuntimePathBasename } from '../file-access/cross-platform-path'
@@ -96,7 +96,10 @@ export function botFirstKickoff(bot: {
     return botShareKickoff(bot.sharedFrom)
   }
   const template = botTemplate(bot.templateId)
-  return template ? botTemplateKickoff(template) : BOT_CREATED_KICKOFF
+  if (template) {
+    return botTemplateKickoff(template)
+  }
+  return process.env.LUMA_ROOT ? KOPU_GREETING_KICKOFF : BOT_CREATED_KICKOFF
 }
 
 /** A bot found in another app on this computer. */

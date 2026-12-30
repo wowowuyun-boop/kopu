@@ -1,3 +1,4 @@
+import { acpOwnCompaction } from '../turns/acp-compaction-turn'
 import type {
   ProviderTimelineEvent,
   ProviderTimelineJoin
@@ -296,10 +297,11 @@ export function acpSessionUpdate(
       return context.usage
         ? context.usage.update(acpWindowUsage(update, at), join.join)
         : [{ type: 'context.usage', usage: acpWindowUsage(update, at), ...join }]
+    case 'session_info_update':
+      return acpOwnCompaction(update, context.dialect)
     case 'available_commands_update':
     case 'current_mode_update':
     case 'config_option_update':
-    case 'session_info_update':
       // Options, commands and titles update outside the timeline.
       return []
     case 'compaction_update':

@@ -41,6 +41,8 @@ export type ManagedRuntime = {
   invalidatePin?(): void
   /** An installed copy older than pin() is brought up to it without a click, as this build ships it. */
   updatesToPin?: true
+  /** Luma: an installed copy of any other version is left out, as if it were not there. */
+  accepts?(version: string): boolean
   /** Validate startup without user credentials before publishing/reusing this pinned copy. */
   validate?(folder: string, pin: ManagedRuntimePin, signal: AbortSignal): Promise<void>
   /** Add files the unpacked release needs before it is checked and published, e.g. a second command name. */
@@ -127,7 +129,8 @@ export type InstalledRuntimeReleases = {
 
 export function resolveInstalledRuntimeRelease(
   root: string,
-  pin: ManagedRuntimePin | null
+  pin: ManagedRuntimePin | null,
+  accepts: ManagedRuntime['accepts'] = () => true
 ): InstalledRuntimeReleases {
   let names: string[]
   try {
@@ -139,7 +142,7 @@ export function resolveInstalledRuntimeRelease(
     .filter((name) => !name.startsWith('.'))
     .map((name) => ({ name, read: readRelease(join(root, name), name) }))
   const releases = reads.flatMap(({ name, read }) =>
-    typeof read === 'object' ? [{ name, releaseId: read.releaseId }] : []
+    typeof read === 'object' && accepts(name) ? [{ name, releaseId: read.releaseId }] : []
   )
   const pinned = releases.find(
     (release) => release.name === pin?.version && release.releaseId === runtimeReleaseId(pin)

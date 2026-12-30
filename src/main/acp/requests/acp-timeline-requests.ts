@@ -1,3 +1,4 @@
+import { lumaAskFor } from '../../luma/luma-asks'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import {
@@ -43,12 +44,15 @@ export function acpPermissionPresentation(
     : undefined
   const title = plan ? 'Review proposed plan' : toolName ? `Allow ${toolName}?` : toolCall.title
   const input = untitled ? (toolCall.rawInput ?? announced?.input) : plan?.text
+  const noted = lumaAskFor(toolCall.toolCallId)
+  const lumaAsk = noted?.kind === 'own' ? null : noted
   return {
     body: {
       kind: 'approval',
       title: title || 'Permission requested',
       ...(toolName ? { toolName } : {}),
       ...(description ? { description } : {}),
+      ...(lumaAsk ? { decisionReason: lumaAsk.text, personOnly: true as const } : {}),
       ...(plan ? { subject: plan } : {}),
       detail: toolInputDetail(input),
       options: options.map((option) => ({

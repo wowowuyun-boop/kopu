@@ -28,6 +28,7 @@ import type { TurnEndedVerdict } from '../native-chat/agent-session-wire/structu
 import type { BotChatJournal } from './bot-turn-rows'
 import { createBotOwnSkillsTurnSync } from './bot-own-skills-turn-sync'
 import type { BotTurnNotes } from './bot-turn-notes'
+import { forgetLumaNotes, lumaTurnEnded, withLumaTurnNote } from '../luma/luma-turn-note'
 import { botFirstRun } from './bot-first-run'
 import { botOwnSkillFolders } from './bot-own-skills'
 import { botTurnChatApps, createBotSessionInstructionsResolver } from './bot-session-instructions'
@@ -181,7 +182,9 @@ export function botStructuredSessionWiring(
       }
     },
     deps.recentChats,
-    deps.unansweredQuestionNote,
+    process.env.LUMA_ROOT
+      ? withLumaTurnNote((id) => readOnlySession(id) !== null)
+      : deps.unansweredQuestionNote,
     (botId) => botById(botId) ?? null,
     undefined,
     botTurnChatApps(botById, deps.imessageBotId)
@@ -303,6 +306,10 @@ export function botStructuredSessionWiring(
     turnContext: {
       ...turnContext,
       mentions,
+      compacted: (sessionId) => {
+        forgetLumaNotes(sessionId)
+        turnContext.compacted?.(sessionId)
+      },
       handedOver: (sessionId, message) => {
         deps.work.handedOver(sessionId, message)
         turnContext.handedOver?.(sessionId, message)
@@ -311,6 +318,7 @@ export function botStructuredSessionWiring(
         deps.work.turnEnded(sessionId)
         deps.requestTurnEnded?.(sessionId, turnId, ended)
         turnContext.turnEnded?.(sessionId, turnId, readItems, writeNote, ended, recordKeys)
+        lumaTurnEnded(sessionId, readItems, ended)
       },
       turnReplied: (sessionId, turnId, readItems) => {
         ownSkills.turnReplied(sessionId)

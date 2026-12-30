@@ -1,0 +1,195 @@
+/* 换样子只改这个文件：颜色、圆角、阴影、字号、弹性，全在这里，别处只用名字。
+   颜色来自 design/界面改版-20261225/样式变量.css；气泡、暖黄、淡红、链接蓝按主人定稿保留。 */
+:root {
+  /* 外壳和左栏共用底色，右边内容是浮起来的白色圆角面板 */
+  --lm-deep: #f3f3f2;
+  --lm-side: #f3f3f2;
+  --lm-page: #ffffff;
+  --lm-raise: #ffffff;
+  --lm-thumb: #ffffff;
+
+  /* 字：正文、重点、次要 */
+  --lm-ink: #17181a;
+  --lm-strong: #17181a;
+  --lm-text2: #5e6063;
+  --lm-text3: #5e6063;
+
+  /* 两边的话：主人是淡蓝底深色字，靠右；Bot 是浅灰底，靠左。band 是再深一格的那一段 */
+  --lm-me: #dceafe;
+  --lm-on-me: #17181a;
+  --lm-me-pick: rgb(59 120 208 / 28%);
+  --lm-say: #f3f3f2;
+  --lm-band: #e3e3e1;
+  /* 没做成：很淡的红 */
+  --lm-fail: #fce8e6;
+
+  /* 主按钮和发送按钮是黑底白字；话里的链接保持蓝色；选中是灰底；橙点说功能栏有新的；暖黄只给「等你决定」 */
+  --lm-act: #17181a;
+  --lm-act-hover: #323438;
+  --lm-act-text: #23598f;
+  --lm-on-act: #ffffff;
+  --lm-on-deep: #e3e3e1;
+  --lm-on-side: #e3e3e1;
+  --lm-news: #e0713a;
+  --lm-sun: #ffd06b;
+  --lm-sun-hover: #f5c353;
+  --lm-on-sun: #3d2800;
+  --lm-sun-soft: #fff4dc;
+  --lm-on-sun-soft: #3d2800;
+  /* 收起后的「动态」提醒按钮：蓝点 + 等你决定暖黄（照 收起后的动态.html） */
+  --lm-pill-dot: #2f7be0;
+  --lm-pill-wait: #fbe3a6;
+  --lm-pill-wait-hover: #f5d88f;
+  --lm-on-pill-wait: #4a3500;
+  --lm-bad: #b3261e;
+  /* 卡片：暖黄只给软件自己问的「等你决定」，淡红只给「没做成」；底、边、里面的块、小字 */
+  --lm-ask: #fbf4e4;
+  --lm-ask-line: #e6d5ad;
+  --lm-ask-soft: #f4e9ce;
+  --lm-ask-sub: #6b5a32;
+  --lm-err: #fcf0ef;
+  --lm-err-line: #eccac7;
+  --lm-err-soft: #f7e2e0;
+  --lm-err-sub: #7a4540;
+
+  /* 线、搜索框、浅色块、悬停 */
+  --lm-line: #e3e3e1;
+  --lm-edge: #dcdcda;
+  --lm-rim: #dcdcda;
+  --lm-dots: #c5c6c4;
+  --lm-hover: #eaeae8;
+  --lm-pick: #e3e3e1;
+  --lm-soft: #f3f3f2;
+  --lm-seek: #e9e9e7;
+  --lm-mine: #5e6063;
+  --lm-web: #3a7f6b;
+  --lm-cells: #dcdcda;
+  --lm-cells-head: #eaeae8;
+  --lm-tip: #17181a;
+  --lm-on-tip: #ffffff;
+  --lm-veil: rgb(23 24 26 / 24%);
+
+  /* 影子三档：输入框、浮起来的、弹出来的 */
+  --lm-s1: 0 2px 10px rgb(23 24 26 / 4%);
+  --lm-s2: 0 1px 2px rgb(23 24 26 / 8%), 0 5px 16px rgb(23 24 26 / 9%);
+  --lm-s3: 0 2px 6px rgb(23 24 26 / 9%), 0 14px 40px rgb(23 24 26 / 16%);
+
+  /* 圆角按层级分，里面的总比外面的小 */
+  --lm-r-sheet: 16px;
+  --lm-r-box: 28px;
+  --lm-r-bubble: 18px;
+  --lm-r-tail: 6px;
+  --lm-r-card: 16px;
+  --lm-r-ctl: 10px;
+  --lm-r-pill: 999px;
+
+  /* 字：一种字体，三种粗细，几种大小 */
+  /* 主人 2026-12-29：用系统的雅黑，和 Windows 其他软件一致；它的英文数字就是 Segoe UI。雅黑不能打包分发 */
+  --lm-font: 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --lm-w: 400;
+  --lm-w-b: 500;
+  --lm-w-t: 600;
+  --lm-fs: 15px;
+  --lm-lh: 26px;
+  --lm-fs-m: 14px;
+  --lm-fs-s: 13px;
+  --lm-fs-xs: 13px;
+  --lm-fs-h: 16px;
+  --lm-fs-n: 16px;
+  --lm-fs-t: 22px;
+  --lm-fs-b: 28px;
+
+  /* 弹性与通用手感曲线（来自设计包 样式变量.css） */
+  --ui-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ui-smooth: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* 切换 Bot 列表选中灰底专用，别的地方不许用 */
+  --bot-switch-time: 0.32s;
+  --bot-switch-ease: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --lm-sp: linear(0, 0.025, 0.088, 0.176, 0.281, 0.393, 0.505, 0.612, 0.711, 0.799, 0.875, 0.938, 0.989, 1.028, 1.056, 1.075, 1.086, 1.09, 1.089, 1.085, 1.078, 1.069, 1.059, 1.048, 1.038, 1.029, 1.021, 1.014, 1.008, 1.003, 0.999, 0.996, 0.994, 0.993, 0.992, 0.992, 0.992, 0.993, 0.993, 0.994, 1);
+  --lm-ease: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --lm-caret: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  color-scheme: light;
+}
+
+/* 切换 Bot 的手感三挡，默认 soft（轻弹），只给左边 Bot 列表选中灰底读取 */
+:root[data-bot-switch-feel='crisp'] {
+  --bot-switch-time: 0.16s;
+  --bot-switch-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:root[data-bot-switch-feel='soft'] {
+  --bot-switch-time: 0.32s;
+  --bot-switch-ease: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+:root[data-bot-switch-feel='bouncy'] {
+  --bot-switch-time: 0.46s;
+  --bot-switch-ease: cubic-bezier(0.34, 1.75, 0.64, 1);
+}
+
+/* 深色：外壳最暗，内容面板亮一格，Bot 气泡和浮起的块再亮一格 */
+:root.dark {
+  --lm-deep: #1a1b1d;
+  --lm-side: #1a1b1d;
+  --lm-page: #242528;
+  --lm-raise: #2e3034;
+  --lm-thumb: #4a4d53;
+
+  --lm-ink: #f1f1ef;
+  --lm-strong: #ffffff;
+  --lm-text2: #abadb2;
+  --lm-text3: #abadb2;
+
+  --lm-me: color-mix(in srgb, #5b9bf0 32%, #242528);
+  --lm-on-me: #f1f1ef;
+  --lm-me-pick: rgb(156 205 251 / 28%);
+  --lm-say: #2e3034;
+  --lm-band: #36383c;
+  --lm-fail: #462d2c;
+
+  --lm-act: #f1f1ef;
+  --lm-act-hover: #dcdcd9;
+  --lm-act-text: #8cc2f8;
+  --lm-on-act: #17181a;
+  --lm-on-deep: #36383c;
+  --lm-on-side: #36383c;
+  --lm-news: #ea8450;
+  --lm-sun: #f0c05a;
+  --lm-sun-hover: #e5b44a;
+  --lm-on-sun: #241800;
+  --lm-sun-soft: #3d3321;
+  --lm-on-sun-soft: #f5dfb0;
+  --lm-pill-dot: #7db7ff;
+  --lm-pill-wait: #f0be55;
+  --lm-pill-wait-hover: #e5b246;
+  --lm-on-pill-wait: #2a1e00;
+  --lm-bad: #ff9a92;
+  --lm-ask: #2c261b;
+  --lm-ask-line: #4c4029;
+  --lm-ask-soft: #362f21;
+  --lm-ask-sub: #d7c8a6;
+  --lm-err: #2d2121;
+  --lm-err-line: #523635;
+  --lm-err-soft: #382828;
+  --lm-err-sub: #e2b7b3;
+
+  --lm-line: #3a3c41;
+  --lm-edge: #45474c;
+  --lm-rim: #45474c;
+  --lm-dots: #585b62;
+  --lm-hover: #383a3f;
+  --lm-pick: #3e4046;
+  --lm-soft: #2e3034;
+  --lm-seek: #28292c;
+  --lm-mine: #5c6068;
+  --lm-cells: #45474c;
+  --lm-cells-head: #36383c;
+  --lm-tip: #f1f1ef;
+  --lm-on-tip: #17181a;
+  --lm-veil: rgb(0 0 0 / 50%);
+
+  --lm-s1: 0 4px 18px rgb(0 0 0 / 16%);
+  --lm-s2: 0 1px 3px rgb(0 0 0 / 26%), 0 6px 18px rgb(0 0 0 / 22%);
+  --lm-s3: 0 14px 40px rgb(0 0 0 / 48%);
+
+  color-scheme: dark;
+}

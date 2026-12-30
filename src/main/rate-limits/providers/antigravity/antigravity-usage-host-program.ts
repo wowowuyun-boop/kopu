@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import { abortSignalWithTimeout } from '../../../lib/abort-signal-with-timeout'
@@ -8,8 +8,10 @@ import {
   hasReachedAppVersion,
   parseCliVersion
 } from '../../../../shared/app-lifecycle/identity/app-version'
+import { onlyOnPath } from '../../../../shared/luma/path-only-programs'
 import type { NetworkProxySettings } from '../../../../shared/network/network-proxy'
 import { windowsLocalAppDataBinDirectories } from '../../../acp/launch/acp-windows-install-directories'
+import { installedManagedAgentCommand } from '../../../managed-agent-cli/managed-agent-cli-registry'
 import { resolveCommandOnLocalPath } from '../../../ipc/command-path/command-path-resolver'
 import {
   resolveHiddenProbeCwdAsync,
@@ -26,6 +28,7 @@ import {
   readWindowsDiscoveryPath
 } from '../../../pty/environment/windows-app-path'
 import { hostShellEnvironment } from '../../../runtime/agent-session/environment/structured-agent-shell-environment'
+import { testedUserProgramByCommand, userProgramsReady } from '../../../luma/luma-user-programs'
 import {
   ANTIGRAVITY_MIN_USAGE_VERSION,
   ANTIGRAVITY_PROBE_ENV,
@@ -71,12 +74,18 @@ function antigravityInstallDirectories(
   platform: NodeJS.Platform
 ): string[] {
   const homePath = resolveAntigravityHostHome(env, platform)
+  // Luma: the copy fetched for a user who has none, last.
+  const fetched = installedManagedAgentCommand('antigravity')
+  if (onlyOnPath('agy')) {
+    return fetched ? [dirname(fetched)] : []
+  }
   return [
     ...new Set([
       ...(platform === 'win32'
         ? windowsLocalAppDataBinDirectories(definedEnv(env), homePath, 'agy')
         : []),
-      join(homePath, '.local', 'bin')
+      join(homePath, '.local', 'bin'),
+      ...(fetched ? [dirname(fetched)] : [])
     ])
   ]
 }
@@ -136,6 +145,13 @@ export async function resolveAntigravityHostProgram(
     resolveCommand?: typeof resolveCommandOnLocalPath
   }
 ): Promise<string | null> {
+  if (!options.resolveCommand && options.platform === process.platform) {
+    await userProgramsReady()
+    const tested = testedUserProgramByCommand(command)
+    if (tested) {
+      return tested
+    }
+  }
   return (options.resolveCommand ?? resolveCommandOnLocalPath)(command, {
     platform: options.platform,
     env: envWithInstallDirectoriesOnPath(options.env, options.platform)

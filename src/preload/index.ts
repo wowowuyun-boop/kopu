@@ -1,4 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { APP_CHANNEL } from '../shared/luma/composio'
+import { GITHUB_CHANNEL } from '../shared/luma/github'
 import { HIDDEN_WINDOW_FRAME_PUMP_STOP_CHANNEL } from '../shared/app-lifecycle/windows/hidden-window-frame-pump'
 import { installHiddenWindowFramePump } from './renderer/hidden-window-frame-pump'
 import type { PreloadApi } from './api-types'
@@ -62,6 +64,7 @@ import { oauthLoopbackApi } from './api/oauth-loopback-bridge'
 import { slackHandOffApi } from './api/slack-hand-off-bridge'
 import { sharedBotHostsApi } from './api/shared-bot-hosts-bridge'
 import { avatarGenerationApi } from './api/avatar-generation-bridge'
+import { lumaOpeningApi } from './api/luma-opening-bridge'
 import { skillsApi } from './api/skills/skills-bridge'
 import { petApi } from './api/pets/pet-bridge'
 import { appIconApi } from './api/window-ui/app-icon-bridge'
@@ -184,6 +187,9 @@ const api = {
   slackHandOff: slackHandOffApi,
   sharedBotHosts: sharedBotHostsApi,
   avatarGeneration: avatarGenerationApi,
+  lumaOpening: lumaOpeningApi,
+  lumaApps: (request) => ipcRenderer.invoke(APP_CHANNEL, request),
+  lumaGitHub: (request) => ipcRenderer.invoke(GITHUB_CHANNEL, request),
   skills: skillsApi,
   pet: petApi,
   appIcon: appIconApi,

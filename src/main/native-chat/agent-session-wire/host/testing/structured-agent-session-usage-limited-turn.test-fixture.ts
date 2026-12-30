@@ -8,7 +8,14 @@ import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../../../shared/agent-session/
 import type { AgentSessionJournal } from '../../../agent-session-journal/journal-store'
 import { HOST_TEST_NOW } from './structured-agent-session-host-test-data.test-fixture'
 
-type FailedTurn = { fence: number; name: string; at?: number; userItemId?: string }
+type FailedTurn = {
+  fence: number
+  name: string
+  at?: number
+  /** When it began, if not at once. */
+  from?: number
+  userItemId?: string
+}
 
 /** A finished root turn ended by its account's usage limit, which resets at `resetsAt` (an
  *  unknown reset when null). */
@@ -32,7 +39,7 @@ export async function appendUsageLimitedTurn(
 /** A finished root turn whose agent failure row records `failure`. */
 export async function appendFailedTurn(
   journal: AgentSessionJournal,
-  { fence, name, at = HOST_TEST_NOW, userItemId }: FailedTurn,
+  { fence, name, at = HOST_TEST_NOW, from = at, userItemId }: FailedTurn,
   failure: AgentSessionFailureFact
 ): Promise<void> {
   const turn = { provider: 'orca' as const, clientMessageId: name }
@@ -44,7 +51,7 @@ export async function appendFailedTurn(
       providerTurnId: name,
       state: 'completed',
       outcome: 'failure',
-      startedAt: at,
+      startedAt: from,
       completedAt: at,
       ...(userItemId ? { userItemId } : {})
     },

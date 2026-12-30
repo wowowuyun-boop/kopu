@@ -21,6 +21,10 @@ export type OrchestrationCliCommand = 'orca' | 'orca-dev' | 'orca-ide'
 
 /** Dev builds run the CLI as `orca-dev`; a packaged app, or a process with no app, must not advertise it. */
 export function runtimeOrchestrationCliCommand(): OrchestrationCliCommand | undefined {
+  // Luma runs unpackaged but ships its own `orca` launcher.
+  if (process.env.LUMA_MODE) {
+    return undefined
+  }
   return hasAppEnvironment() && !getAppEnvironment().isPackaged() ? 'orca-dev' : undefined
 }
 

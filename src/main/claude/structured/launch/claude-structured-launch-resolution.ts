@@ -56,10 +56,7 @@ import type {
   ClaudeStructuredSdkOptions
 } from './claude-structured-launch-types'
 
-export type {
-  ClaudeStructuredLaunch,
-  ClaudeStructuredSdkOptions
-} from './claude-structured-launch-types'
+export type { ClaudeStructuredLaunch, ClaudeStructuredSdkOptions }
 
 export const CLAUDE_SESSION_STATE_EVENTS_ENV = 'CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS'
 
@@ -121,9 +118,6 @@ export function claudeStructuredLaunchPart(
 ): StructuredAgentLaunchPartResolver<ClaudeStructuredLaunch> {
   return async (basis, identity) => {
     const { record } = basis
-    const keptAccountHome = keptClaudeAgentAccountHome(record)
-    const accountHome = keptAccountHome ?? requireLegacyAgentSessionAccountHome(record.accountHome)
-    const router = getClaudeProfileRouter()
     const active = activeProviderContext(record)
     const head = active.head?.handle ?? null
     if (
@@ -144,6 +138,12 @@ export function claudeStructuredLaunchPart(
             active.pendingClear ? record.providerContextBoundary?.operationId : undefined
           )
     const continuesChain = head?.nativeId === providerSessionId
+    const leafUuid = head && continuesChain ? claudeProviderHandleLeafUuid(head) : null
+    if (process.env.LUMA_ROOT || process.env.LUMA_MODE === 'public') {
+      const { kopuClaudeLaunch } = await import('../../../luma/luma-claude-launch')
+      const options = { ...CLAUDE_STRUCTURED_BASE_OPTIONS, ...(fork ? claudeRewindForkOptions(fork) : {}) }
+      return kopuClaudeLaunch(basis, providerSessionId, continuesChain, leafUuid, options)
+    }
     const cwd = await basis.launchDirectory()
     const envDeps: ClaudeEnvDeps & Pick<ClaudeStructuredLaunchPartDeps, 'resolveAuthPolicy'> = {
       ...(deps.resolveCommand ? { resolveCommand: deps.resolveCommand } : {}),
@@ -153,6 +153,9 @@ export function claudeStructuredLaunchPart(
       resolveWorkingDirectory: () => cwd,
       resolveAuthPolicy: deps.resolveAuthPolicy
     }
+    const keptAccountHome = keptClaudeAgentAccountHome(record)
+    const accountHome = keptAccountHome ?? requireLegacyAgentSessionAccountHome(record.accountHome)
+    const router = getClaudeProfileRouter()
     const sources = await resolveClaudeChildEnvSources(envDeps)
     const followDesktopSelection =
       !keptAccountHome && (await followsDesktopClaudeSelection(sources.overlay))
@@ -190,7 +193,6 @@ export function claudeStructuredLaunchPart(
     })
     const permission = claudeStructuredPermissionOptions(basis.permissionMode ?? 'ask')
     // --resume fails without a transcript; --session-id collides with an existing one.
-    const leafUuid = head && continuesChain ? claudeProviderHandleLeafUuid(head) : null
     // Each start appends a resume, so what began the conversation is the link before them.
     const origin = active.handleChain.findLast((link) => link.origin !== 'resumed')?.origin
     const { hasTranscript } = deps

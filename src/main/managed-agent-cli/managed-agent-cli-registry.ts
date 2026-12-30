@@ -17,6 +17,8 @@ import { COPILOT_MANAGED_CLI } from '../copilot/copilot-managed-runtime'
 import { GROK_MANAGED_CLI } from '../grok/grok-managed-runtime'
 import { KIMI_MANAGED_CLI } from '../kimi/kimi-managed-runtime'
 import { OMP_MANAGED_CLI } from '../omp/omp-managed-runtime'
+import { keptToTested } from '../luma/luma-tested-programs'
+import { AGY_MANAGED_CLI } from '../antigravity/agy-managed-runtime'
 import {
   cursorMinimumVersion,
   OPENCODE2_MINIMUM_VERSIONS,
@@ -29,8 +31,8 @@ import {
   peekCachedCodexAppBinDirectory
 } from '../../shared/shell/command-resolution/codex-app-launcher'
 
-// Hermes ships only as a git checkout its installer builds with uv, and Google's installer keeps
-// agy current itself, so both stay the user's own install.
+// Hermes ships only as a git checkout its installer builds with uv, so it stays the user's own install.
+// Luma: Orca leaves agy out too; Lumako's users have never heard of it, so it is back on the list.
 export const MANAGED_AGENT_CLI_IDS = [
   'claude',
   'codex',
@@ -40,7 +42,8 @@ export const MANAGED_AGENT_CLI_IDS = [
   'copilot',
   'grok',
   'kimi',
-  'omp'
+  'omp',
+  'antigravity'
 ] as const
 export type ManagedAgentCliId = (typeof MANAGED_AGENT_CLI_IDS)[number]
 
@@ -48,16 +51,16 @@ const openCodeBinary = (platform: NodeJS.Platform): string =>
   platform === 'win32' ? 'opencode.exe' : 'opencode'
 
 const MANAGED_AGENT_CLIS: Record<ManagedAgentCliId, ManagedAgentCli> = {
-  claude: {
+  claude: keptToTested('claude', {
     runtime: CLAUDE_MANAGED_RUNTIME,
     available: () => claudeManagedPlatform() !== null,
     executable: claudeManagedExecutable
-  },
-  codex: {
+  }),
+  codex: keptToTested('codex', {
     runtime: CODEX_MANAGED_RUNTIME,
     available: () => codexManagedTarget() !== null,
     executable: codexManagedExecutable
-  },
+  }),
   opencode: acpRegistryManagedRuntime({
     label: 'OpenCode',
     agent: 'opencode',
@@ -85,7 +88,8 @@ const MANAGED_AGENT_CLIS: Record<ManagedAgentCliId, ManagedAgentCli> = {
   copilot: COPILOT_MANAGED_CLI,
   grok: GROK_MANAGED_CLI,
   kimi: KIMI_MANAGED_CLI,
-  omp: OMP_MANAGED_CLI
+  omp: OMP_MANAGED_CLI,
+  antigravity: keptToTested('antigravity', AGY_MANAGED_CLI)
 }
 
 export function isManagedAgentCli(agent: string): agent is ManagedAgentCliId {

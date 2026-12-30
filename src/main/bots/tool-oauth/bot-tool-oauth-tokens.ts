@@ -2,6 +2,7 @@
 // credential at a time, and committed only over the revision it started from.
 import type { OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import type { BotToolSignInStatus } from '../../../shared/bot-tool-sign-in'
+import { GITHUB_CLIENT_ID, GITHUB_OAUTH_ISSUER } from '../../../shared/luma/github'
 import {
   commitBotToolOAuth,
   readBotToolOAuth,
@@ -19,6 +20,7 @@ import {
   type BotToolGrant,
   type BotToolOAuthKey
 } from './bot-tool-oauth'
+import type { OAuthFetch } from './secure-oauth-fetch'
 import { revokeTokens } from './bot-tool-oauth-revoke'
 import { issuerMetadata } from './bot-tool-oauth-discovery'
 
@@ -69,6 +71,54 @@ function refreshShared(key: BotToolOAuthKey): Promise<void> {
   return running
 }
 
+/**
+ * GitHub's token endpoint answers refresh errors with HTTP 200 `{ error: "bad_refresh_token" }`
+ * instead of HTTP 400 `invalid_grant`; map those so the OAuth SDK throws the matching error type.
+ */
+function withNormalizedTokenErrors(fetchFn: OAuthFetch): OAuthFetch {
+  return async (url, init) => {
+    const response = await fetchFn(url, init)
+    if (response.status !== 200 || !/json/i.test(response.headers.get('content-type') ?? '')) {
+      return response
+    }
+    const text = await response.text()
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      return new Response(text, { status: response.status, headers: response.headers })
+    }
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed) &&
+      typeof (parsed as { error?: unknown }).error === 'string' &&
+      typeof (parsed as { access_token?: unknown }).access_token !== 'string'
+    ) {
+      const code = (parsed as { error: string }).error
+      const mapped =
+        code === 'bad_refresh_token' || code === 'expired_token' || code === 'access_denied'
+          ? 'invalid_grant'
+          : code === 'incorrect_client_credentials'
+            ? 'invalid_client'
+            : code
+      return new Response(JSON.stringify({ error: mapped }), {
+        status: 400,
+        headers: { 'content-type': 'application/json' }
+      })
+    }
+    return new Response(text, { status: response.status, headers: response.headers })
+  }
+}
+
+function refreshTokenExpired(record: BotToolOAuthEntry['record']): boolean {
+  const raw = record.tokens?.refresh_token_expires_in
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || record.obtainedAt === undefined) {
+    return false
+  }
+  return record.obtainedAt + raw * 1000 <= now()
+}
+
 async function refreshOnce(key: BotToolOAuthKey): Promise<void> {
   const entry = readBotToolOAuth(key.folder, key.credentialId)
   const record = entry?.record
@@ -92,12 +142,13 @@ async function refreshOnce(key: BotToolOAuthKey): Promise<void> {
       // No metadata naming this issuer: its endpoints can't be trusted with the refresh token.
       return
     }
+    const omitResource = issuer === GITHUB_OAUTH_ISSUER || record.client.client_id === GITHUB_CLIENT_ID
     tokens = await refreshAuthorization(issuer, {
       metadata,
       clientInformation: record.client,
       refreshToken,
-      resource: record.resource,
-      fetchFn
+      ...(omitResource ? {} : { resource: record.resource }),
+      fetchFn: withNormalizedTokenErrors(fetchFn)
     })
   } catch (error) {
     const lost =
@@ -252,7 +303,11 @@ export function botToolSignInStatusOf(entry: BotToolOAuthEntry | null): BotToolS
   const { tokens, lost, problem } = entry.record
   const shown = problem ? { problem } : {}
   if (tokens) {
-    if (lost || (!tokens.refresh_token && expiring(entry.record, 0))) {
+    if (
+      lost ||
+      (!tokens.refresh_token && expiring(entry.record, 0)) ||
+      (tokens.refresh_token && expiring(entry.record, 0) && refreshTokenExpired(entry.record))
+    ) {
       return { state: 'lost', ...shown }
     }
     return { state: 'signed-in', limited: !tokens.refresh_token }

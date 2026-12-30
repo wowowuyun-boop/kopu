@@ -9,6 +9,8 @@ const POWERSHELL_OSC133_BOOTSTRAP = `# Orca OSC 133 shell integration for PowerS
 # Restore managed ownership before the shell-integration compatibility guard.
 if ($env:ORCA_OPENCODE_CONFIG_DIR) { $env:OPENCODE_CONFIG_DIR = $env:ORCA_OPENCODE_CONFIG_DIR }
 ${MANAGED_DATA_ACCOUNT_POWERSHELL_RESTORE}
+# Windows PowerShell 5 ignores proxy variables; Luma's terminals must not follow the system proxy.
+if ($env:LUMA_PROXY) { [Net.WebRequest]::DefaultWebProxy = New-Object Net.WebProxy($env:LUMA_PROXY, $false, [string[]]@('^https?://(localhost|127\\.0\\.0\\.1|\\[::1\\])')) }
 if ($env:ORCA_MIMOCODE_CONFIG_DIR) { $env:MIMOCODE_CONFIG_DIR = $env:ORCA_MIMOCODE_CONFIG_DIR }
 if ($env:ORCA_CODEX_HOME) { $env:CODEX_HOME = $env:ORCA_CODEX_HOME }
 

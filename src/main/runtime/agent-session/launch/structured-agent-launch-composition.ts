@@ -1,5 +1,6 @@
 // Compose shared admission, cwd, environment, visuals and child sealing; agent parts add only agent-specific inputs and never set cwd/sealed env.
 
+import { lumaAgentProxy } from '../../../luma/luma-agent-proxy'
 import type { StructuredLaunchRequest } from './structured-agent-account-route'
 import { launchAccountFencedError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import { toolFreeSession, type ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
@@ -280,7 +281,9 @@ export function composeStructuredLaunch<L>(
         agent: definition.agent,
         sessionId: identity.sessionId,
         spawnToken,
-        env: resolved.env,
+        env: process.env.LUMA_MODE === 'public'
+          ? { ...resolved.env, ...(await lumaAgentProxy(definition.agent)) }
+          : resolved.env,
         inheritedEnvToDelete: resolved.inheritedEnvToDelete,
         explicitLaunchEnv: resolved.explicitLaunchEnv,
         sessionEnv,

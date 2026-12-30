@@ -50,8 +50,20 @@ export function useBotToolCredentialsRoot(root: string | null): void {
   rootOverride = root
 }
 
-const credentialsRoot = (): string =>
-  rootOverride ?? join(homedir(), '.orca', 'bot-tool-credentials')
+const credentialsRoot = (): string => {
+  if (rootOverride) {
+    return rootOverride
+  }
+  // Under Kopu/Luma, homedir() is inside the agent-readable `home/` directory; keep sealed
+  // tool credentials under `profile/` (blocked by OWN_DATA and SIGN_INS, excluded from backups).
+  if (process.env.LUMA_ROOT) {
+    return join(
+      process.env.ORCA_USER_DATA_PATH ?? join(process.env.LUMA_ROOT, 'profile'),
+      'bot-tool-credentials'
+    )
+  }
+  return join(homedir(), '.orca', 'bot-tool-credentials')
+}
 
 export const botToolCredentialsPath = (folder: string): string =>
   join(

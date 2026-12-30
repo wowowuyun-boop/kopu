@@ -16,6 +16,7 @@ import {
   type ManagedAgentCliId
 } from '../managed-agent-cli/managed-agent-cli-registry'
 import { readWindowsDiscoveryPath } from '../pty/environment/windows-app-path'
+import { testedUserProgram, userProgramsReady } from '../luma/luma-user-programs'
 
 export {
   getVersionManagerBinPaths,
@@ -78,7 +79,18 @@ function orUseManagedCopy(
     : (managedAgentCommand(agent) ?? resolved)
 }
 
+function testedCodexIfDefault(options: { pathEnv?: string | null; platform?: NodeJS.Platform }): string | null {
+  if (options.pathEnv !== undefined || (options.platform !== undefined && options.platform !== process.platform)) {
+    return null
+  }
+  return testedUserProgram('codex')
+}
+
 export function resolveCodexCommand(options: ResolveCommandOptions = {}): string {
+  const tested = testedCodexIfDefault(options)
+  if (tested) {
+    return tested
+  }
   const resolvedOptions = withDefaultWindowsDiscoveryPath(options)
   return orUseManagedCopy(
     'codex',
@@ -91,6 +103,11 @@ export function resolveCodexCommand(options: ResolveCommandOptions = {}): string
 export async function resolveCodexCommandAsync(
   options: AsyncResolveCommandOptions = {}
 ): Promise<string> {
+  await userProgramsReady()
+  const tested = testedCodexIfDefault(options)
+  if (tested) {
+    return tested
+  }
   const resolvedOptions = withDefaultWindowsDiscoveryPath(options)
   return orUseManagedCopy(
     'codex',
@@ -107,6 +124,11 @@ export async function resolveCodexCommandForSpawn(): Promise<string> {
 
 /** Async on every platform, for work that must not block the Electron main thread. */
 export async function resolveCodexCommandForDelete(): Promise<string> {
+  await userProgramsReady()
+  const tested = testedUserProgram('codex')
+  if (tested) {
+    return tested
+  }
   const mounts = await readGuestWindowsDriveMountsAsync()
   const lookupOptions = withDefaultWindowsDiscoveryPath({})
   const resolved =

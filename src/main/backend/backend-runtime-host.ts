@@ -39,6 +39,7 @@ import { setNetworkProxySettingsSource } from '../browser/network/execution-rout
 import { desktopRuntimeDispatchOptions } from '../ipc/runtime-client/desktop-renderer-runtime-capabilities'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { RpcDispatcher } from '../runtime/rpc/dispatcher'
+import { startLumaBackground } from '../luma/luma-background'
 import { DEFAULT_RPC_DISPATCH_CONFIG } from '../runtime/rpc/methods/eager-rpc-method-registry'
 import { invokeHostUsageAnalytics } from '../usage/host-usage-analytics'
 import { acquireProfileStateRuntimeAdmission } from '../persistence/profile-state/access/profile-state-access'
@@ -184,6 +185,7 @@ export async function startDesktopBackendRuntimeHost(args: {
     registerCleanup
   })
   const dispatcher = new RpcDispatcher({ runtime, ...DEFAULT_RPC_DISPATCH_CONFIG })
+  startLumaBackground(runtime, () => store)
 
   return {
     terminal: previews.withPty(terminalIpcHost.direct),

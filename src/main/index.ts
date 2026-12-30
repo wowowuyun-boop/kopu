@@ -22,6 +22,7 @@ import { runWslHolderUninstallPreflight } from './startup/uninstall/wsl-holder-u
 import { runAgentHooksUninstallPreflight } from './startup/uninstall/agent-hooks-uninstall-preflight'
 import {
   runMainCompileCacheGenerationPreflight,
+  scheduleLumaMainCompileCacheFlush,
   scheduleMacMainCompileCachePrune
 } from './startup/main-compile-cache'
 import { enableLinearRegexpFallback } from './startup/chromium-policy/linear-regexp-fallback'
@@ -184,6 +185,7 @@ const preflightReady =
 if (preflightReady) {
   enableLinearRegexpFallback()
   scheduleMacMainCompileCachePrune()
+  scheduleLumaMainCompileCacheFlush()
   void leaseAppImageGenerationForCurrentProcess()
   // Worker-row writers and exit proofs read the boot id synchronously; read it before they run.
   void import('./system/system-boot').then(({ readSystemBootId }) => readSystemBootId())
@@ -220,7 +222,7 @@ if (preflightReady) {
   })
   registerOrcaProtocolClient(app, {
     platform: process.platform,
-    desktopLaunch: !state.isServeMode && !isBackgroundLaunch() && !isOrcadSidecarLaunch()
+    desktopLaunch: false && !state.isServeMode && !isBackgroundLaunch() && !isOrcadSidecarLaunch()
   })
   state.deepLinks.capture(process.argv)
   state.pluginInstallLinks.capture(process.argv)

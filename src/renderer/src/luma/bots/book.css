@@ -1,0 +1,366 @@
+/* 技能、规则两页，聊天里的「学会了」和刚建好的 Bot。颜色全用 theme.css 里的名字，深浅自己跟着变。 */
+
+/* ==== 刚建好的 Bot：先是一个灰影子，颜色从脚底涨上来，满了才睁眼 ==== */
+.lm-born {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.lm-born > span:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.lm-born b {
+  display: block;
+  min-height: 28px;
+  font-size: 19px;
+  font-weight: var(--lm-w-t);
+  line-height: 28px;
+}
+/* 平时只有一句，完整职责点开再看，头像留在顶上 */
+.lm-born summary {
+  width: fit-content;
+  margin-top: 4px;
+  font-size: var(--lm-fs-s);
+  color: var(--c-sub);
+  cursor: pointer;
+}
+.lm-born details[open] summary {
+  margin-bottom: 4px;
+}
+.lm-born small {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.lm-ghost {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  width: 72px;
+  height: 72px;
+  margin: 2px 0;
+}
+.lm-ghost > span {
+  position: absolute;
+  inset: 0;
+}
+/* 卡片里的 svg 默认带描边，这里不要 */
+.lm-card .lm-ghost svg {
+  stroke: none;
+}
+.lm-shade {
+  filter: brightness(0);
+  opacity: 0.1;
+}
+:root.dark .lm-shade {
+  filter: brightness(0) invert(1);
+}
+.lm-shade .lm-cub-look {
+  display: none;
+}
+.lm-fill {
+  clip-path: inset(100% -10% -10%);
+  transition: clip-path 1500ms var(--ui-smooth);
+}
+.lm-fill .lm-cub-look {
+  transform: scaleY(0);
+  transform-origin: 50% 62%;
+  transition: transform 260ms var(--ui-spring);
+}
+.lm-born[data-drawn] .lm-fill {
+  clip-path: inset(-10%);
+}
+@starting-style {
+  .lm-born[data-drawn]:not([data-grown]) .lm-fill {
+    clip-path: inset(100% -10% -10%);
+  }
+}
+.lm-born[data-grown] .lm-fill .lm-cub-look {
+  transform: none;
+}
+.lm-preview {
+  opacity: 0.92;
+}
+.lm-card[data-openable] {
+  cursor: pointer;
+}
+.lm-card[data-openable]:hover {
+  border-color: var(--lm-line2, var(--c-line));
+  background: color-mix(in srgb, var(--lm-page) 96%, var(--lm-ink));
+}
+.lm-made-body:focus-visible {
+  outline: 2px solid var(--lm-act);
+  outline-offset: -2px;
+  border-radius: 17px;
+}
+.lm-made .lm-card-line > span {
+  flex: 0 1 auto;
+}
+.lm-card-dot {
+  color: var(--c-sub);
+  margin: 0 -2px;
+}
+.lm-card-rules {
+  padding: 11px 14px;
+}
+.lm-card-rules > p {
+  line-height: 24px;
+}
+.lm-card-no {
+  margin-left: auto;
+}
+.lm-card-no > .lm-card-b {
+  color: var(--c-sub);
+}
+
+/* 它自己占一行，上下和两边的话靠在一起 */
+.lm-made {
+  margin-top: 12px;
+}
+.lm-made + .lm-turn[data-who='bot'] {
+  margin-top: 8px;
+}
+
+/* 连接应用的卡 */
+.lm-connect-app {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.lm-card .lm-connect-app + p {
+  margin-top: 12px;
+}
+.lm-connect-wait {
+  font-size: var(--lm-fs-s);
+  line-height: 20px;
+  color: var(--c-sub);
+}
+
+/* ==== 技能 ==== */
+/* 学会了：聊天里只有这一行小字 */
+.lm-learned {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 10px;
+}
+.lm-learned + .lm-turn {
+  margin-top: 26px;
+}
+.lm-learned > button {
+  border-radius: 6px;
+  color: inherit;
+}
+.lm-learned > button:hover {
+  color: var(--lm-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.lm-learned > button[data-undo] {
+  color: var(--lm-act-text);
+}
+.lm-learned[data-fresh] {
+  animation: lm-feel-stagger-in 320ms var(--ui-smooth) both;
+}
+.lm-skill + .lm-skill {
+  border-top: 1px solid var(--lm-line);
+}
+.lm-skill-top {
+  display: flex;
+  align-items: center;
+  padding-right: 14px;
+}
+.lm-skill-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 12px 10px 12px 14px;
+}
+.lm-app .lm-skill-open:not(:disabled):active {
+  scale: 1;
+}
+.lm-app .lm-skill-open:focus-visible {
+  outline-offset: -3px;
+  border-radius: 14px;
+}
+.lm-skill-open > span {
+  flex: 1;
+  min-width: 0;
+}
+.lm-skill b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--lm-fs-m);
+  font-weight: var(--lm-w-b);
+  line-height: 22px;
+}
+.lm-skill b > .lm-i {
+  width: 14px;
+  height: 14px;
+  color: var(--lm-text3);
+  transition: rotate 250ms var(--ui-smooth);
+}
+.lm-skill-open[aria-expanded='true'] b > .lm-i {
+  rotate: 90deg;
+}
+.lm-skill small {
+  display: block;
+  font-size: var(--lm-fs-s);
+  line-height: 20px;
+  color: var(--lm-text3);
+}
+.lm-skill[data-off] b {
+  color: var(--lm-text3);
+  font-weight: var(--lm-w);
+}
+.lm-skill-in {
+  padding: 0 14px 10px;
+  font-size: var(--lm-fs-m);
+  line-height: 23px;
+}
+.lm-skill-in li {
+  position: relative;
+  padding-left: 14px;
+}
+.lm-skill-in li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 10px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--lm-text3);
+}
+.lm-skill-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+}
+.lm-skill-foot > button {
+  height: 34px;
+  margin-right: -10px;
+  padding: 0 10px;
+  flex: none;
+  border-radius: var(--lm-r-ctl);
+  font-size: var(--lm-fs-s);
+  color: var(--lm-bad);
+}
+.lm-skill-foot > button:hover {
+  background: var(--lm-pick);
+}
+.lm-skill[data-look] {
+  animation: lm-look 1400ms var(--ui-smooth);
+}
+@keyframes lm-look {
+  0%,
+  45% {
+    background: var(--lm-pick);
+  }
+}
+
+/* ==== 三、规则 ==== */
+.lm-rule {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  min-height: 48px;
+  padding: 7px 6px 7px 14px;
+  font-size: var(--lm-fs-m);
+  line-height: 22px;
+}
+.lm-rule + .lm-rule {
+  border-top: 1px solid var(--lm-line);
+}
+.lm-rule > :is(.lm-rule-text, textarea, p) {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+.lm-rule > textarea {
+  display: block;
+  resize: none;
+  outline: none !important;
+  field-sizing: content;
+}
+.lm-rule > textarea::placeholder {
+  color: var(--lm-text3);
+  opacity: 1;
+}
+.lm-app .lm-rule-text:not(:disabled):active {
+  scale: 1;
+}
+.lm-rule[data-edit],
+.lm-rule[data-add]:focus-within {
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 2px var(--lm-act);
+}
+.lm-rule .lm-tool .lm-i {
+  width: 16px;
+  height: 16px;
+}
+.lm-rule[data-add] > .lm-i {
+  width: 16px;
+  height: 16px;
+  margin: 9px 9px 0 0;
+  color: var(--lm-text3);
+}
+.lm-rule-ok {
+  align-self: flex-end;
+  height: 34px;
+  margin-left: 6px;
+  padding: 0 13px;
+  flex: none;
+  border-radius: 17px;
+  background: var(--lm-act);
+  color: var(--lm-on-act);
+  font-size: var(--lm-fs-s);
+  font-weight: var(--lm-w-b);
+}
+.lm-rule[data-look] {
+  animation: lm-look 1400ms var(--ui-smooth);
+}
+.lm-rule-all {
+  padding-right: 14px;
+  color: var(--lm-text2);
+}
+.lm-rule-all > .lm-i {
+  width: 15px;
+  height: 15px;
+  margin: 9px 9px 0 0;
+  color: var(--lm-text3);
+}
+.lm-rule .lm-saved-mark {
+  right: 74px;
+  top: 15px;
+}
+.lm-rule-tries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+.lm-rule-tries > button {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 17px;
+  background: var(--lm-soft);
+  font-size: var(--lm-fs-s);
+}
+.lm-rule-tries > button:hover {
+  background: var(--lm-pick);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-fill,
+  .lm-fill .lm-cub-look {
+    transition: none;
+  }
+}

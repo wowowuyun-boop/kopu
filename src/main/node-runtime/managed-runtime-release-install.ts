@@ -22,6 +22,7 @@ import {
   type ManagedRuntimePin,
   type ManagedRuntimeStartFailure
 } from './managed-runtime-release'
+import { archiveForInstall } from './runtime-archive-partial'
 import { verifyFileSha256 } from './pinned-runtime-materializer'
 import { extractPinnedZipMembers } from './pinned-zip-members'
 import { publishRuntimeRelease } from './managed-runtime-release-publication'
@@ -107,14 +108,7 @@ export async function installRuntimeRelease(input: RuntimeReleaseInstall): Promi
     const archive = join(staging, basename(new URL(pin.url).pathname))
     let shownAt = 0
     await downloadVerifiedArchive(
-      {
-        label,
-        url: pin.url,
-        ...('archiveSha512' in pin
-          ? { archiveSha512: pin.archiveSha512 }
-          : { archiveSha256: pin.archiveSha256 }),
-        maxArchiveBytes: pin.archiveBytes
-      },
+      archiveForInstall(label, agent, pin, root),
       archive,
       input.fetcher ?? getMainHttpClient().fetch,
       signal,

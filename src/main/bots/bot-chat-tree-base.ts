@@ -103,7 +103,7 @@ export function botChatInputsKey(inputs: BotChatInputs): string {
 // `liveSessionId`: the lineage's live session, when a /clear moved the chat past its own.
 export type BotChatBaseChat = Pick<
   BotChatTreeChat,
-  'chatId' | 'origin' | 'originLabel' | 'lastActiveAt' | 'preview' | 'liveSessionId' | 'closed'
+  'chatId' | 'origin' | 'originLabel' | 'lastActiveAt' | 'preview' | 'onlyTable' | 'liveSessionId' | 'closed'
 > & {
   /** The owner's Home Chat: owner-only work (extras, handed workspaces) binds to it alone. */
   home: boolean
@@ -217,7 +217,7 @@ function botChatBaseChatOfRow(
     origin: origin?.origin ?? 'side',
     ...(origin && 'label' in origin && origin.label ? { originLabel: origin.label } : {}),
     lastActiveAt: row.lastActivityAt,
-    ...(preview ? { preview } : {}),
+    ...(preview ? { preview } : row.lastSaid?.includes('|') ? { onlyTable: true as const } : {}),
     paneKey: chatPaneKey(live?.sessionId ?? row.id),
     ...(live && live.sessionId !== row.id ? { liveSessionId: live.sessionId } : {}),
     closed,

@@ -23,6 +23,7 @@ import {
   resolveMacMainCompileCacheRoot,
   resolvePackagedMainCompileCacheDir,
   runMainCompileCacheGenerationPreflight,
+  scheduleLumaMainCompileCacheFlush,
   scheduleMacMainCompileCachePrune
 } from './main-compile-cache'
 
@@ -70,8 +71,9 @@ function runShimBanner(options: {
 }): void {
   const prevGenerate = process.env[MAIN_COMPILE_CACHE_GENERATE_ENV]
   const prevNodeCache = process.env.NODE_COMPILE_CACHE
+  const prevLumaRoot = process.env.LUMA_ROOT
   const prevPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
-  for (const key of [MAIN_COMPILE_CACHE_GENERATE_ENV, 'NODE_COMPILE_CACHE'] as const) {
+  for (const key of [MAIN_COMPILE_CACHE_GENERATE_ENV, 'NODE_COMPILE_CACHE', 'LUMA_ROOT'] as const) {
     if (options.env && key in options.env) {
       const val = options.env[key]
       if (val === undefined) {
@@ -128,6 +130,11 @@ function runShimBanner(options: {
       delete process.env.NODE_COMPILE_CACHE
     } else {
       process.env.NODE_COMPILE_CACHE = prevNodeCache
+    }
+    if (prevLumaRoot === undefined) {
+      delete process.env.LUMA_ROOT
+    } else {
+      process.env.LUMA_ROOT = prevLumaRoot
     }
   }
 }
@@ -315,6 +322,69 @@ describe('main-cjs-entry-shim compile cache banner', () => {
       })
     }
     expect(calls).toEqual([])
+  })
+
+  it('enables portable compile cache under LUMA_ROOT when unpackaged', () => {
+    const { root, mainDir } = makeTempAppTree()
+    const lumaRoot = join(root, 'luma-data')
+    const calls: unknown[] = []
+    const enableCompileCache = (opts: unknown) => calls.push(opts)
+
+    runShimBanner({
+      mainDir,
+      isPackaged: false,
+      version: '0.1.1-test17',
+      env: { LUMA_ROOT: lumaRoot },
+      enableCompileCache
+    })
+    expect(calls).toEqual([
+      {
+        directory: join(lumaRoot, 'cache', MAIN_COMPILE_CACHE_DIRNAME, '0.1.1-test17'),
+        portable: true
+      }
+    ])
+
+    calls.length = 0
+    runShimBanner({
+      mainDir,
+      isPackaged: false,
+      version: '0.1.1-test17',
+      env: { LUMA_ROOT: lumaRoot, NODE_COMPILE_CACHE: '/tmp/custom' },
+      enableCompileCache
+    })
+    expect(calls).toEqual([])
+  })
+})
+
+describe('scheduleLumaMainCompileCacheFlush', () => {
+  it('flushes active compile cache after first window shown only for unpackaged LUMA_ROOT', () => {
+    vi.useFakeTimers()
+    const flushCompileCache = vi.fn()
+    const scheduled: (() => void)[] = []
+
+    expect(
+      scheduleLumaMainCompileCacheFlush({
+        isPackaged: false,
+        env: {},
+        api: { getCompileCacheDir: () => '/tmp/cache', flushCompileCache },
+        schedule: (task) => scheduled.push(task)
+      })
+    ).toBe(false)
+
+    expect(
+      scheduleLumaMainCompileCacheFlush({
+        isPackaged: false,
+        env: { LUMA_ROOT: '/tmp/luma' },
+        api: { getCompileCacheDir: () => '/tmp/cache', flushCompileCache },
+        schedule: (task) => scheduled.push(task),
+        settleMs: 500
+      })
+    ).toBe(true)
+    expect(scheduled).toHaveLength(1)
+    scheduled[0]!()
+    expect(flushCompileCache).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(500)
+    expect(flushCompileCache).toHaveBeenCalledTimes(1)
   })
 })
 

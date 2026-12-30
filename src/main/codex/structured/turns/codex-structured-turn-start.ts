@@ -26,6 +26,21 @@ import { codexDispatchRejection } from './codex-structured-turn-end-settlement'
 
 type TargetedTurnInput = CodexTurnInput & { liveTurnId?: string }
 
+/** The effort carried from `last` to `model`: another model without it runs its own default, if listed. */
+function carriedEffort(
+  last: { model?: string; effort?: string } | undefined,
+  model: string | undefined,
+  models: ReturnType<typeof captureCodexMessageCompilerInputs>['models']
+): string | undefined {
+  if (!last?.effort || last.effort === 'none' || !last.model || last.model === model) {
+    return last?.effort
+  }
+  const listed = models.find((entry) => entry.id === model)
+  return !listed?.efforts?.length || listed.efforts.includes(last.effort)
+    ? last.effort
+    : listed.efforts.find((effort) => effort === listed.defaultEffort)
+}
+
 /** false means correlation capacity refused the send before writing; null turnId means an unnamed answer. */
 export async function startCodexTurn(
   host: CodexTurnHost,
@@ -71,6 +86,7 @@ export async function startCodexTurn(
   }
   let previousApplied = host.appliedTurnOptions
   let previousInput = host.appliedTurnInputOptions
+  let retainedApplied: Record<string, string> = {}
   let previousOptions: Map<string, string> | null | undefined
   let requested: Readonly<Record<string, string>> = {}
   let inputChoices: Readonly<Record<string, string | undefined>> = {}
@@ -104,20 +120,27 @@ export async function startCodexTurn(
         host.options.set(key, value)
       }
     }
+    const compilerInputs = captureCodexMessageCompilerInputs(host)
     requested = {
       interactionMode: 'default',
       ...compileCodexMessageOptions(
-        captureCodexMessageCompilerInputs(host),
+        compilerInputs,
         input.turnOptions ?? Object.fromEntries(host.options)
       )
     }
     const { interactionMode, ...nativeOptions } = requested
+    const model = nativeOptions.model ?? previousApplied?.model ?? host.reportedOptions?.model
+    const last = previousApplied?.effort ? previousApplied : host.reportedOptions
+    const carried =
+      inputChoices.effort === undefined
+        ? carriedEffort(last, model, compilerInputs.models)
+        : undefined
     const collaborationMode = {
       mode: interactionMode,
       settings: {
-        model: nativeOptions.model ?? previousApplied?.model ?? host.reportedOptions?.model,
-        reasoning_effort:
-          nativeOptions.effort ?? previousApplied?.effort ?? host.reportedOptions?.effort ?? null,
+        model,
+        // A pick dropped as unsupported must not bring back the thread's earlier effort.
+        reasoning_effort: nativeOptions.effort ?? carried ?? null,
         developer_instructions: null
       }
     }
@@ -128,13 +151,18 @@ export async function startCodexTurn(
         ? { effort: collaborationMode.settings.reasoning_effort }
         : {})
     }
-    const known = { ...previousApplied }
+    retainedApplied = { ...previousApplied }
+    if (retainedApplied.effort && carried) {
+      retainedApplied.effort = carried
+    } else {
+      delete retainedApplied.effort
+    }
     const knownInput = { ...previousInput }
     for (const key of new Set([...Object.keys(requested), ...Object.keys(inputChoices)])) {
-      delete known[key]
+      delete retainedApplied[key]
       delete knownInput[key]
     }
-    host.appliedTurnOptions = known
+    host.appliedTurnOptions = retainedApplied
     host.appliedTurnInputOptions = knownInput
     discardSettingsAttempt = host.appliedSettings?.attempt(requested)
     enqueued = true
@@ -221,7 +249,7 @@ export async function startCodexTurn(
     }
     throw error
   }
-  host.appliedTurnOptions = { ...previousApplied, ...requested }
+  host.appliedTurnOptions = { ...retainedApplied, ...requested }
   host.appliedTurnInputOptions = codexMessageInputOptions(
     inputChoices,
     {

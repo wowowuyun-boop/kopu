@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE } from '../../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
+import { LUMA_CONTINUE_MESSAGE } from '../../../../shared/luma/limit-waits'
 import { structuredAgentSessionMessageSendMutation } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { connectorClaimFor } from './structured-agent-session-connector-claims'
 import {
@@ -29,7 +30,7 @@ export async function usageLimitContinueMutation(input: {
     body: {
       kind: 'message',
       role: 'user',
-      blocks: [{ type: 'text', text: NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE }],
+      blocks: [{ type: 'text', text: process.env.LUMA_ROOT ? LUMA_CONTINUE_MESSAGE : NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE }],
       ...(claim ? { connectorClaim: claim } : {})
     },
     usageLimitContinuationOfTurnItemId: cut.turnItemId,

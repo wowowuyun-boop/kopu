@@ -5,6 +5,8 @@ import { prepareBotAgentSetupUpdate } from '../../../bots/bot-agent-setup-valida
 import { botShareScopedView } from '../../../bots/team-share/bot-share-scoped-view'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
 import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
+import { noteModelChanged } from '../../../luma/luma-model-changes'
+import { renameInSoul } from '../../../luma/luma-soul'
 import { InvalidArgumentError, type RpcContext } from '../core'
 import { botShareScopeOf } from '../../../bots/team-share/bot-share-chats'
 import { syncBotHomePermission } from '../../../bots/bot-home-permission-sync'
@@ -82,8 +84,9 @@ export async function updateBot(params: BotUpdateParams, context: RpcContext) {
     (key) => key !== 'agent' && key !== 'launch'
   )
   let projectChanged = false
-  const prior: { setup: Pick<Bot, 'agent' | 'launch'> | null } = { setup: null }
+  const prior: { setup: Pick<Bot, 'agent' | 'launch'> | null; name?: string } = { setup: null }
   const bot = await context.runtime.bots.update(params.botId, (current) => {
+    prior.name = current.name
     prior.setup = { agent: current.agent, ...(current.launch ? { launch: current.launch } : {}) }
     const setupFields = preparedSetup ? preparedSetup.resolve(current) : undefined
     if (
@@ -108,6 +111,12 @@ export async function updateBot(params: BotUpdateParams, context: RpcContext) {
         agent: bot.agent,
         ...(bot.launch ? { launch: bot.launch } : {})
       }))
+  if (process.env.LUMA_ROOT && prior.name !== undefined && prior.name !== bot.name) {
+    await renameInSoul(bot, prior.name, bot.name).catch((error: unknown) => console.warn('[luma] name in SOUL.md not changed', error))
+  }
+  if (launchChanged && process.env.LUMA_ROOT) {
+    noteModelChanged(bot.id)
+  }
   if (launchChanged && prior.setup) {
     const changedBy = botUpdateChangeOriginOf(context, params)
     await syncBotLaunchOptions(context.runtime, bot.id, bot, prior.setup, changedBy)

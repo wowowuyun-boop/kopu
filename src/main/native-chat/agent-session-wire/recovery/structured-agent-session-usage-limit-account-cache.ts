@@ -2,6 +2,7 @@ import {
   NATIVE_CHAT_USAGE_LIMIT_MAX_OVERDUE_MS,
   type NativeChatUsageLimitCut
 } from '../../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
+import { withGuessedReset } from '../../../../shared/luma/limit-waits'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { UsageLimitSweepDeps } from './structured-agent-session-host-background'
 import { cancelsCut } from './structured-agent-session-usage-limit-disposition'
@@ -89,6 +90,10 @@ export function accountSwitchReset<T extends NativeChatUsageLimitCut & { switchO
   moved: ReadonlyMap<string, UsageLimitAccountMove>,
   relaunched: UsageLimitRelaunchedCuts
 ): T & SwitchReset {
+  // Lumako has one account a provider, so a restart says nothing about its quota: it waits and tries.
+  if (process.env.LUMA_ROOT && !cut.switchOnly && !moved.has(id)) {
+    return withGuessedReset(cut)
+  }
   const at = cut.switchOnly ? undefined : relaunched.at(id, switchFreeIdentity(cut))
   return withMovedCutReset(
     moved.get(id) ?? (at ? { cut: switchFreeIdentity(cut), at } : undefined),

@@ -1,5 +1,6 @@
 import type { BrowserWindow, OpenDialogOptions, OpenDialogReturnValue } from 'electron'
 import { dialog } from 'electron'
+import { pickWithOwnersFolders, startFolder } from '../../luma/luma-picker'
 import { approveUncPathsForSession } from '../filesystem/access/unc-host-approval'
 
 const CANCELED: OpenDialogReturnValue = { canceled: true, filePaths: [] }
@@ -19,10 +20,15 @@ export async function showSingleFlightOpenDialog(
   }
   openDialogInFlight = true
   try {
+    const picked = await pickWithOwnersFolders(options, parentWindow)
+    if (!picked && process.env.LUMA_DOCUMENTS) {
+      options = { ...options, defaultPath: startFolder(options.defaultPath) }
+    }
     const result =
-      parentWindow && !parentWindow.isDestroyed()
+      picked ??
+      (parentWindow && !parentWindow.isDestroyed()
         ? await dialog.showOpenDialog(parentWindow, options)
-        : await dialog.showOpenDialog(options)
+        : await dialog.showOpenDialog(options))
     if (!result.canceled && result.filePaths.length > 0) {
       approveUncPathsForSession(result.filePaths)
     }

@@ -1,3 +1,4 @@
+import { LUMA_MIN_HEIGHT, LUMA_MIN_WIDTH } from '../../luma/luma-window-bounds'
 import { ipcMain, nativeTheme, type BrowserWindow } from 'electron'
 import { isMacosTahoeOrNewer } from '../desktop-integration/macos-tahoe-release'
 import {
@@ -100,8 +101,8 @@ export function installMacosVisibilityRepaint(window: BrowserWindow): void {
 export const TITLEBAR_CSS_CENTER = 18
 export const TRAFFIC_LIGHT_RADIUS = 6
 export const TRAFFIC_LIGHT_X = 16
-export const MIN_WIDTH = 600
-export const MIN_HEIGHT = 400
+export const MIN_WIDTH = process.env.LUMA_ROOT ? LUMA_MIN_WIDTH : 600
+export const MIN_HEIGHT = process.env.LUMA_ROOT ? LUMA_MIN_HEIGHT : 400
 
 type WindowChromeState = TitleBarOverlayColors & { zoomFactor: number; dark: boolean }
 const windowChromeStates = new WeakMap<BrowserWindow, WindowChromeState>()

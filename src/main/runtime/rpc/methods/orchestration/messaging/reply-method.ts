@@ -1,3 +1,4 @@
+import { checkBotMail } from '../../../../../luma/luma-mail'
 import { acceptedAnswerSender } from '../../../../orchestration/mailbox/senders/accepted-answer-sender'
 import { resolveTerminalAgentRecipient, type TerminalAgentRecipient } from './session-recipient'
 import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
@@ -75,6 +76,7 @@ export const ORCHESTRATION_REPLY_METHOD = defineOrchestrationMethod({
     { orchestrationCaller, runtime, recordMutationReceipt, orchestrationMutation, signal },
     access
   ) => {
+    await checkBotMail(runtime, { ...params, reply: true })
     const db = runtime.getOrchestrationDb()
     const { original } = access
     const answerWithHold = <T>(

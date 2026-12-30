@@ -13,7 +13,7 @@ export function NativeChatComposerPrimaryButton({
 }): React.JSX.Element {
   return (
     <Button
-      type="button"
+      type="button" data-luma-send={size}
       variant={variant}
       size={size === 'compact' ? 'icon-round-compact' : 'icon-round'}
       {...props}

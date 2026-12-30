@@ -9,8 +9,8 @@ import {
   onceStartRetryState
 } from '../../shared/automation-once'
 import { AutomationDispatchCancelledError } from './dispatch/automation-dispatch-cancelled-error'
-import { recordUnevaluableAutomation } from './dispatch/dispatch-refusal'
-import { runScheduledOccurrence, type AutomationTriggerRunContext } from './automation-trigger-runs'
+import { missedBeyondGrace, recordUnevaluableAutomation } from './dispatch/dispatch-refusal'
+import { lumaGate, runScheduledOccurrence, type AutomationTriggerRunContext } from './automation-trigger-runs'
 
 /** Runs what is due, in list order; a malformed one never stops the rest. */
 export async function runDueAutomations(input: {
@@ -182,6 +182,16 @@ export async function runOnceDue(
       await ctx.once?.expire(automation)
       return null
     }
+    if (
+      ctx.luma &&
+      retry.kind === 'none' &&
+      automation.bot &&
+      missedBeyondGrace({ automation, scheduledFor: dueAt, now, wakeGateDelayMs: ctx.wakeGateDelayMs })
+    ) {
+      await ctx.luma.missed(automation, dueAt)
+      await ctx.once?.remove(automation.id)
+      return null
+    }
     const target = ctx.resolveTarget(automation)
     const refusal = await ctx.describeRefusal(target)
     const scheduledFor = retry.kind === 'retry' ? retry.scheduledFor : dueAt
@@ -206,6 +216,9 @@ export async function runOnceDue(
       ) {
         return null
       }
+    }
+    if (!refusal && retry.kind === 'none' && (await lumaGate(ctx, automation, dueAt)) !== 'go') {
+      return null
     }
     const run =
       retry.kind === 'retry'

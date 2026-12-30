@@ -4,6 +4,7 @@ import type {
   AppPathName,
   AppProcessMetric
 } from '../../shared/app-lifecycle/app-environment'
+import { lumaCliLauncherPath } from './luma-cli-launcher'
 import { collectBrowserRendererPids } from '../memory/browser-renderer-pids'
 
 type BrowserSessionClassifier = (candidate: Electron.Session) => boolean
@@ -31,6 +32,10 @@ export class ElectronAppEnvironment implements AppEnvironment {
 
   isPackaged(): boolean {
     return app.isPackaged
+  }
+
+  getCliLauncherPath(): string | null {
+    return lumaCliLauncherPath()
   }
 
   onWillQuit(handler: () => void): void {

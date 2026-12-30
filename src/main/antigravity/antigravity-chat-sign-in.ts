@@ -23,6 +23,7 @@ import type * as accountTypes from '../../shared/agent-accounts/antigravity/anti
 import * as signInFailure from './antigravity-sign-in-failure'
 import { agyLoginAnswer, agyLoginLink } from './antigravity-sign-in-url'
 import { HOST_COPY } from '../../shared/host-copy/host-copy'
+import { logEvent } from '../luma/luma-diagnostics'
 
 // Google's sign-in page stays usable about this long.
 const FLOW_DEADLINE_MS = 300_000
@@ -132,7 +133,15 @@ export function startAntigravityChatSignIn(
 }
 
 async function runFlow(current: Flow, host: AntigravityChatSignInHost): Promise<void> {
-  const deadline = setTimeout(() => publish(current, { phase: 'expired' }), FLOW_DEADLINE_MS)
+  const deadline = setTimeout(() => {
+    logEvent('sign-in', {
+      provider: 'antigravity',
+      step: current.link ? 'after-link' : 'before-link',
+      state: 'expired',
+      detail: 'sign-in timed out'
+    })
+    publish(current, { phase: 'expired' })
+  }, FLOW_DEADLINE_MS)
   let signedIn = false
   try {
     const failure = await logIn(current, host)
@@ -152,6 +161,12 @@ async function runFlow(current: Flow, host: AntigravityChatSignInHost): Promise<
       const message =
         (!host.profile && error instanceof Error && error.message) || signInFailure.SIGN_IN_FAILED
       console.warn('[antigravity] agy sign-in failed:', message)
+      logEvent('sign-in', {
+        provider: 'antigravity',
+        step: current.link ? 'after-link' : current.agy ? 'before-link' : 'start',
+        state: 'failed',
+        detail: message
+      })
       publish(current, { phase: 'failed', error: message })
     }
   } finally {
@@ -245,6 +260,13 @@ async function runAgyLogin(
     console.warn(
       `[antigravity] agy ${args.join(' ')} exited ${beforeLink ? 'before' : 'after'} sign-in link (${exitLabel})${summary ? `: ${summary}` : ''}`
     )
+    logEvent('sign-in', {
+      provider: 'antigravity',
+      step: beforeLink ? 'before-link' : 'after-link',
+      state: 'failed',
+      ...(exit.code !== null ? { exitCode: exit.code } : {}),
+      detail: summary || exitLabel
+    })
   }
   return { tail, truncated: tailTruncated, beforeLink, exited: exit.code !== null }
 }

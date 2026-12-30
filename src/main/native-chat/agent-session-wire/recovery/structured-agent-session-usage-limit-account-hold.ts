@@ -243,7 +243,7 @@ export class UsageLimitAccountHolds {
     )
     let [scope, hold] = [this.scopes.get(id), this.holds.get(id)]
     const relaunchedCut = this.relaunched.at(id, switchFreeIdentity(limited)) !== undefined
-    const awaitingRoom = limited.resetFromSwitch === true && relaunchedCut
+    const awaitingRoom = limited.resetFromSwitch === true && !limited.guessed && relaunchedCut
     if (!hold && !scope) {
       return untrackedAccountVerdict(cut.resetsAt, blocked === null, awaitingRoom, outOfQuota)
     }

@@ -83,23 +83,39 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
           actions.fetchKeybindings()
         )
         keybindingsPromise.catch(() => {})
-        await settingsPromise
-        // Publish composed terminal appearance before panes mount so hidden startup PTYs can answer queries.
-        const settings = useAppStore.getState().settings
-        publishTerminalViewAttributesAtAppStart(settings, getSystemPrefersDark())
-        // Overlap onboarding with scans. Delay browser profiles until runtime connection, since failed reads clear them.
+        // Start independent startup IPC reads in parallel with settings; results are still applied in order below.
         const onboardingPromise = timeRendererStartupStep('onboarding-get', () =>
           window.api.onboarding.get()
         )
         onboardingPromise.catch(() => {})
-        // Hydrate saved view settings before catalog/session work so first paint reflects them.
         const persistedUIPromise = timeRendererStartupStep('ui-get', () => window.api.ui.get())
-        // Runtime session hosts need no UI or repo state; overlap their IPC and handle rejection until the later await.
+        persistedUIPromise.catch(() => {})
         const runtimeHostsPromise = timeRendererStartupStep(
           'list-runtime-session-hosts',
           listRuntimeSessionHostsForStartup
         )
         runtimeHostsPromise.catch(() => {})
+        const wslMovedProjectsPromise = useAppStore.getState().fetchWslMovedProjects()
+        wslMovedProjectsPromise.catch(() => {})
+        const hostCatalogSeedPromise = timeRendererStartupStep('seed-host-repo-catalogs', () =>
+          useAppStore.getState().seedReposFromHostCatalogSnapshots()
+        )
+        hostCatalogSeedPromise.catch(() => {})
+        const gitEnvironmentPromise = timeRendererStartupStep('git-environment-barrier-await', () =>
+          window.api.app.awaitGitEnvironmentStartupBarrier()
+        )
+        gitEnvironmentPromise.catch(() => {})
+        const layoutStreamsPromise = loadWorkspaceLayoutStreams()
+        layoutStreamsPromise.catch(() => {})
+        const nativeChatDraftsPromise = timeRendererStartupStep(
+          'native-chat-drafts',
+          waitForNativeChatDraftsAtStartup
+        )
+        nativeChatDraftsPromise.catch(() => {})
+        await settingsPromise
+        // Publish composed terminal appearance before panes mount so hidden startup PTYs can answer queries.
+        const settings = useAppStore.getState().settings
+        publishTerminalViewAttributesAtAppStart(settings, getSystemPrefersDark())
         const persistedUI = await persistedUIPromise
         uiHydrated = timeRendererStartupSyncStep('hydrate-persisted-ui', () =>
           hydratePersistedUIAfterStartupRead({
@@ -107,13 +123,6 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
             cancelled,
             hydratePersistedUI: actions.hydratePersistedUI
           })
-        )
-        // Before the session read: a moved project's local rows must leave before the host's merge in.
-        // Started before the repo list too; this startup load does not prune, so it need not wait.
-        const wslMovedProjectsPromise = useAppStore.getState().fetchWslMovedProjects()
-        // Desktop-only read; must land before the first live host catalog so that answer can drop deleted projects.
-        const hostCatalogSeedPromise = timeRendererStartupStep('seed-host-repo-catalogs', () =>
-          useAppStore.getState().seedReposFromHostCatalogSnapshots()
         )
         // Skip remote catalogs for first paint; saved runtimes may wait a full connect timeout.
         await timeRendererStartupStep('fetch-repos-local', () =>
@@ -151,11 +160,6 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
             )
           )
         )
-        // Main already starts PATH/WSL setup. Overlap the barrier IPC with session reads.
-        const gitEnvironmentPromise = timeRendererStartupStep('git-environment-barrier-await', () =>
-          window.api.app.awaitGitEnvironmentStartupBarrier()
-        )
-        gitEnvironmentPromise.catch(() => {})
         const hydrationSessionChain = sessionReadPromise.then(async (sessionRead) => {
           if (!cancelled) {
             primeTerminalWebglForRestoredSession(sessionRead.session)
@@ -188,12 +192,11 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
           )
           return sessionRead
         })
-        const layoutStreamsPromise = loadWorkspaceLayoutStreams()
         // Settle hydration writers before recovery so no late writer mutates recovered state.
         const [sessionOutcome, catalogOutcome] = await Promise.allSettled([
           hydrationSessionChain,
           localCatalogChain,
-          timeRendererStartupStep('native-chat-drafts', waitForNativeChatDraftsAtStartup)
+          nativeChatDraftsPromise
         ])
         if (sessionOutcome.status === 'rejected') {
           throw sessionOutcome.reason

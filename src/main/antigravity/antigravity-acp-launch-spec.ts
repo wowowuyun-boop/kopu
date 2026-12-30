@@ -2,6 +2,7 @@
 // home Orca owns (`--gemini-dir`) for any other method, and for chats Orca's retired server started.
 
 import { join } from 'node:path'
+import { onlyOnPath } from '../../shared/luma/path-only-programs'
 import type { AcpLaunchSpec } from '../acp/launch/acp-launch-contract'
 import {
   antigravityAgyOrcaHomeRevision,
@@ -114,7 +115,8 @@ const ANTIGRAVITY_AGY_LAUNCH_SPEC = {
   command: 'agy',
   args: ({ fullAccess, additionalDirs = [] }) => [
     'acp',
-    ...(fullAccess ? [AGY_SKIP_PERMISSIONS_FLAG] : []),
+    // Luma: with this flag Antigravity might skip the owner's yes too; without it Orca answers for full access.
+    ...(fullAccess && !process.env.LUMA_ROOT ? [AGY_SKIP_PERMISSIONS_FLAG] : []),
     ...additionalDirs.flatMap((dir) => ['--add-dir', dir])
   ],
   userLaunchArgs: (tokens, env, cwd) =>
@@ -180,13 +182,16 @@ const ANTIGRAVITY_AGY_LAUNCH_SPEC = {
     }
   },
   minimumVersions: [ANTIGRAVITY_HOST_ACP_MINIMUM_VERSION],
-  installDirectories: ({ env, homePath }) => [
-    ...(process.platform === 'win32'
-      ? windowsLocalAppDataBinDirectories(env, homePath, 'agy')
-      : []),
-    join(homePath, '.gemini', 'bin'),
-    join(homePath, '.local', 'bin')
-  ],
+  installDirectories: ({ env, homePath }) =>
+    onlyOnPath('agy')
+      ? []
+      : [
+          ...(process.platform === 'win32'
+            ? windowsLocalAppDataBinDirectories(env, homePath, 'agy')
+            : []),
+          join(homePath, '.gemini', 'bin'),
+          join(homePath, '.local', 'bin')
+        ],
   // agy has no full-access mode; its flag skips most checks and Orca answers the rest in full access.
   permissionModeConfig: {
     values: {

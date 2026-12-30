@@ -23,7 +23,7 @@ export function prepareElectronUpdaterProxySession(
   }
   if (!guardedSession) {
     const updaterSession = session.fromPartition(ELECTRON_UPDATER_PARTITION, { cache: false })
-    installElectronProxyRequestGuard(updaterSession)
+    installElectronProxyRequestGuard(updaterSession, process.env.LUMA_MODE === 'public')
     guardedSession = updaterSession
   } else if (getProxySessionApplicationReadiness(guardedSession) !== false) {
     // Share a pending application and retry only once the previous attempt has failed.

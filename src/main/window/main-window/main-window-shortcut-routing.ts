@@ -36,6 +36,10 @@ export function installMainWindowShortcutRouting(args: {
   nativeSettings: NativeSettingsProjection | null
 }): void {
   const { focus, mainWindow, opts, nativeSettings } = args
+  // Luma's page has its own few shortcuts; Orca's would act on surfaces it never shows.
+  if (process.env.LUMA_ROOT) {
+    return
+  }
   const doubleTapDetector = new ModifierDoubleTapDetector()
 
   const dispatchResolvedWindowShortcutAction = (

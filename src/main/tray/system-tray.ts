@@ -4,7 +4,7 @@ import { deferAppKitSceneMutation } from '../window/desktop-integration/appkit-s
 import { createAppIconImage } from '../window/desktop-integration/app-icon'
 import { translateMain } from '../i18n/main-i18n'
 import { pendingUpdaterSetupRegistration } from '../updater/lifecycle/updater-setup-registration'
-import { buildTrayMenu, safeMenuAction } from './system-tray-menu'
+import { buildTrayMenu, lumaTrayMenu, safeMenuAction } from './system-tray-menu'
 import { composeTrayAttentionIcon, tintTrayTemplateForAttention } from './tray-attention-icon'
 import { createMacMenuBarImage, stampMacDevBadge } from './mac-menu-bar-image'
 import { MacMenuBarTray, waitForMacMenuBarRetirement } from './mac-menu-bar-tray'
@@ -59,7 +59,13 @@ let devIndicator: { label: string | null } | null = null
 let nativeThemeUpdatedListener: (() => void) | null = null
 
 // Per-worktree tooltips distinguish concurrent dev instances.
+/** Lumako: what is still under way while its window is closed. */
+let lumaWords: string | null = null
+
 function baseTooltip(): string {
+  if (process.env.LUMA_ROOT) {
+    return lumaWords ? `Kopu：${lumaWords}` : 'Kopu'
+  }
   if (!devIndicator) {
     return 'Orca'
   }
@@ -259,11 +265,32 @@ function replaceFailedHelperTray(failed: MacMenuBarTray, reason: 'fallback' | 'o
 }
 
 function setTrayMenu(opts: SystemTrayOptions): void {
-  const menu = buildTrayMenu(opts, devIndicator ? baseTooltip() : null)
+  const menu = process.env.LUMA_ROOT
+    ? lumaTrayMenu(opts, lumaWords)
+    : buildTrayMenu(opts, devIndicator ? baseTooltip() : null)
   if (tray instanceof MacMenuBarTray) {
     tray.setMenu(menu)
   } else {
     tray?.setContextMenu(Menu.buildFromTemplate(menu))
+  }
+}
+
+/** Lumako: says why it is still here with no window; null when there is nothing to say. */
+export function setTrayWords(words: string | null): void {
+  if (lumaWords === words) {
+    return
+  }
+  lumaWords = words
+  if (tray && !tray.isDestroyed() && trayOptions) {
+    tray.setToolTip(baseTooltip())
+    setTrayMenu(trayOptions)
+  }
+}
+
+/** One note beside the icon by the clock. */
+export function tellFromTray(title: string, content: string): void {
+  if (process.platform === 'win32' && tray instanceof Tray && !tray.isDestroyed()) {
+    tray.displayBalloon({ iconType: 'none', title, content })
   }
 }
 

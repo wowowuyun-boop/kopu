@@ -8,6 +8,8 @@ export type CommandSpec = {
   summary: string
   usage: string
   allowedFlags: string[]
+  // Once used: still taken from an older caller, but neither read nor shown in help.
+  ignoredFlags?: string[]
   // Flag repeatability varies by command, even for the same flag name.
   repeatableFlags?: string[]
   // Per-command overrides of CLI_BOOLEAN_FLAGS, which stays the default: switches here, and flags
